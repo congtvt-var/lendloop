@@ -1,11 +1,11 @@
 "use client";
 
 import { ClerkProvider, useAuth } from "@clerk/nextjs";
-import { ConvexReactClient } from "convex/react";
 import { ConvexProviderWithClerk } from "convex/react-clerk";
 import { useEffect, useMemo, useRef, type ReactNode } from "react";
 import { useMutation } from "convex/react";
 import { api } from "@convex/_generated/api";
+import { getConvexClient, isConfiguredEnvValue } from "@/lib/convexClient";
 
 function UserSyncGate({ children }: { children: ReactNode }) {
   const { isSignedIn, userId } = useAuth();
@@ -30,22 +30,13 @@ function UserSyncGate({ children }: { children: ReactNode }) {
   return <>{children}</>;
 }
 
-function isConfiguredValue(val: string | undefined): val is string {
-  return Boolean(val && !val.includes("replace_me") && !val.includes("replace-me"));
-}
-
 export function Providers({ children }: { children: ReactNode }) {
   const convexUrl = process.env.NEXT_PUBLIC_CONVEX_URL;
   const clerkKey = process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY;
 
-  const convex = useMemo(() => {
-    if (!isConfiguredValue(convexUrl)) {
-      return null;
-    }
-    return new ConvexReactClient(convexUrl);
-  }, [convexUrl]);
+  const convex = useMemo(() => getConvexClient(convexUrl), [convexUrl]);
 
-  if (!isConfiguredValue(clerkKey) || !convex) {
+  if (!isConfiguredEnvValue(clerkKey) || !convex) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-stone-50 p-6">
         <div className="max-w-lg rounded-xl border border-amber-200 bg-white p-6 shadow-sm">
@@ -53,12 +44,31 @@ export function Providers({ children }: { children: ReactNode }) {
             LendLoop Local Setup Required
           </h1>
           <p className="mt-2 text-sm text-zinc-600">
-            Configure <code className="rounded bg-stone-100 px-1 py-0.5 text-xs">NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY</code>,{" "}
-            <code className="rounded bg-stone-100 px-1 py-0.5 text-xs">CLERK_SECRET_KEY</code>, and{" "}
-            <code className="rounded bg-stone-100 px-1 py-0.5 text-xs">NEXT_PUBLIC_CONVEX_URL</code> in{" "}
-            <code className="rounded bg-stone-100 px-1 py-0.5 text-xs">.env.local</code> (see{" "}
-            <code className="rounded bg-stone-100 px-1 py-0.5 text-xs">README.md</code>) and run{" "}
-            <code className="rounded bg-stone-100 px-1 py-0.5 text-xs">npx convex dev</code>.
+            Configure{" "}
+            <code className="rounded bg-stone-100 px-1 py-0.5 text-xs">
+              NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY
+            </code>
+            ,{" "}
+            <code className="rounded bg-stone-100 px-1 py-0.5 text-xs">
+              CLERK_SECRET_KEY
+            </code>
+            , and{" "}
+            <code className="rounded bg-stone-100 px-1 py-0.5 text-xs">
+              NEXT_PUBLIC_CONVEX_URL
+            </code>{" "}
+            in{" "}
+            <code className="rounded bg-stone-100 px-1 py-0.5 text-xs">
+              .env.local
+            </code>{" "}
+            (see{" "}
+            <code className="rounded bg-stone-100 px-1 py-0.5 text-xs">
+              README.md
+            </code>
+            ) and run{" "}
+            <code className="rounded bg-stone-100 px-1 py-0.5 text-xs">
+              npx convex dev
+            </code>
+            .
           </p>
         </div>
       </div>

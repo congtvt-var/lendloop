@@ -113,12 +113,33 @@ No secrets exist in the JSON files; n8n reads `$env.LENDLOOP_WEBHOOK_SECRET`, `$
 npm run dev
 ```
 
-Run tests, typechecks, and production build checks anytime:
+Run tests, coverage (100% enforced threshold on core domain, RBAC, security, HTTP handlers, and services), typechecks, and production build checks anytime:
 
 ```bash
 npm test
+npm run test:coverage
 npm run typecheck
 npm run build
+```
+
+### Project Structure
+
+```text
+convex/
+├── domain/          # DomainError hierarchy, core types, NotificationFactory + strategies
+├── lib/             # Clerk auth resolver, HMAC WebhookSigner, validation & RBAC guards
+├── services/        # Pure UserService, ToolService, LoanService & HTTP webhook handlers
+├── repositories/    # Concrete Convex database adapters implementing repository ports
+├── schema.ts        # Tables & secondary indexes
+├── users.ts         # Thin Convex entrypoints delegating to UserService
+├── tools.ts         # Thin Convex entrypoints delegating to ToolService
+├── loans.ts         # Thin Convex entrypoints delegating to LoanService
+├── webhooks.ts      # Outbound signed HTTP dispatcher using NotificationFactory
+└── http.ts          # Signed n8n HTTP endpoints
+
+src/
+├── lib/             # Singleton Convex client factory & env configuration helpers
+└── components/      # Feature-scoped UI modules (layout, tools, loans, admin, ui)
 ```
 
 ### Promoting an Admin User

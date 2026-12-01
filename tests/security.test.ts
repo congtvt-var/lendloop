@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  WebhookSigner,
   constantTimeEqual,
   signWebhookPayload,
   verifyWebhookSignature,
@@ -23,56 +24,66 @@ describe("webhook HMAC security", () => {
     expect(result).toEqual({ ok: true });
   });
 
-  it("rejects tampered payloads", async () => {
+  it("rejects tampered payloads and timestamps", async () => {
     const signature = await signWebhookPayload(secret, ts, payload);
-    const tampered = JSON.stringify({ loanId: "loan_999", eventType: "loan.requested" });
-    const result = await verifyWebhookSignature({
-      secret,
-      signatureHeader: signature,
-      timestampHeader: ts,
-      canonicalPayload: tampered,
-      nowMs,
-    });
-    expect(result.ok).toBe(false);
+    expect(
+      (
+        await verifyWebhookSignature({
+          secret,
+          signatureHeader: signature,
+          timestampHeader: ts,
+          canonicalPayload: JSON.stringify({ loanId: "tampered" }),
+          nowMs,
+        })
+      ).ok,
+    ).toBe(false);
+
+    expect(
+      (
+        await verifyWebhookSignature({
+          secret,
+          signatureHeader: signature,
+          timestampHeader: (Number(ts) + 10).toString(),
+          canonicalPayload: payload,
+          nowMs,
+        })
+      ).ok,
+    ).toBe(false);
   });
 
-  it("rejects tampered timestamps even with original signature", async () => {
-    const signature = await signWebhookPayload(secret, ts, payload);
-    const shiftedTs = (Number(ts) + 10).toString();
-    const result = await verifyWebhookSignature({
-      secret,
-      signatureHeader: signature,
-      timestampHeader: shiftedTs,
-      canonicalPayload: payload,
-      nowMs,
-    });
-    expect(result.ok).toBe(false);
-  });
-
-  it("rejects expired timestamps outside the 5-minute replay window", async () => {
+  it("rejects malformed or expired timestamps and missing inputs", async () => {
     const staleTs = (Math.floor(nowMs / 1000) - 301).toString();
     const signature = await signWebhookPayload(secret, staleTs, payload);
-    const result = await verifyWebhookSignature({
-      secret,
-      signatureHeader: signature,
-      timestampHeader: staleTs,
-      canonicalPayload: payload,
-      nowMs,
-    });
-    expect(result).toEqual({
+
+    expect(
+      await verifyWebhookSignature({
+        secret,
+        signatureHeader: signature,
+        timestampHeader: staleTs,
+        canonicalPayload: payload,
+        nowMs,
+      }),
+    ).toEqual({
       ok: false,
       reason: "Webhook timestamp outside replay window",
     });
-  });
 
-  it("fails closed when secret or headers are missing", async () => {
+    expect(
+      await verifyWebhookSignature({
+        secret,
+        signatureHeader: signature,
+        timestampHeader: "not-a-number",
+        canonicalPayload: payload,
+        nowMs,
+      }),
+    ).toEqual({ ok: false, reason: "Malformed timestamp header" });
+
     expect(
       await verifyWebhookSignature({
         secret: undefined,
         signatureHeader: "sha256=deadbeef",
         timestampHeader: ts,
         canonicalPayload: payload,
-        nowMs,
       }),
     ).toEqual({ ok: false, reason: "Webhook secret is not configured" });
 
@@ -85,11 +96,25 @@ describe("webhook HMAC security", () => {
         nowMs,
       }),
     ).toEqual({ ok: false, reason: "Missing signature or timestamp header" });
+
+    await expect(signWebhookPayload("", ts, payload)).rejects.toThrow();
   });
 
-  it("compares equal and unequal strings in constant time helper", () => {
+  it("supports WebhookSigner encapsulation and fails when secret empty", async () => {
+    const signer = new WebhookSigner(secret);
+    const { timestamp, signature } = await signer.sign(payload);
+    expect(await signer.verify(signature, timestamp, payload)).toEqual({
+      ok: true,
+    });
+
+    const unconfiguredSigner = new WebhookSigner(undefined);
+    await expect(unconfiguredSigner.sign(payload)).rejects.toThrow();
+  });
+
+  it("compares equal and unequal strings in constant time", () => {
     expect(constantTimeEqual("sha256=abc", "sha256=abc")).toBe(true);
     expect(constantTimeEqual("sha256=abc", "sha256=abd")).toBe(false);
     expect(constantTimeEqual("sha256=abc", "sha256=abcd")).toBe(false);
+    expect(constantTimeEqual("sha256=abcd", "sha256=abc")).toBe(false);
   });
 });

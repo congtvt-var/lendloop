@@ -1,26 +1,15 @@
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import { internalAction } from "./_generated/server";
-import { signWebhookPayload } from "./lib/security";
+import { NotificationFactory } from "./domain/notificationFactory";
+import { WebhookSigner } from "./lib/security";
 
 const MAX_ATTEMPTS = 3;
-
-const EVENT_SUMMARIES: Record<string, string> = {
-  "loan.requested": "Borrow request notification sent",
-  "loan.approved": "Approval notification sent",
-  "loan.declined": "Decline notification sent",
-  "loan.returned": "Return confirmation notification sent",
-};
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-/**
- * Outbound webhook dispatcher from Convex -> n8n.
- * Sends strictly minimal fields signed with HMAC-SHA256 (`sha256=<hex>`) and
- * retries transient delivery errors before recording a visible failure event.
- */
 export const dispatchLoanEvent = internalAction({
   args: {
     loanId: v.id("loans"),
@@ -32,12 +21,12 @@ export const dispatchLoanEvent = internalAction({
     ),
   },
   handler: async (ctx, args) => {
-    const payload = await ctx.runQuery(
+    const context = await ctx.runQuery(
       internal.loans.getNotificationPayloadInternal,
       { loanId: args.loanId },
     );
 
-    if (!payload) {
+    if (!context) {
       return;
     }
 
@@ -51,29 +40,14 @@ export const dispatchLoanEvent = internalAction({
       return;
     }
 
-    const occurredAt = new Date().toISOString();
-    const idempotencyKey = `${args.eventType}:${args.loanId}:${payload.status}`;
+    const minimizedPayload = NotificationFactory.create(args.eventType, context);
+    const rawBody = JSON.stringify({
+      ...minimizedPayload,
+      occurredAt: new Date().toISOString(),
+    });
 
-    // Strict data minimization: transmit only fields required for the alert.
-    const bodyObject = {
-      idempotencyKey,
-      eventType: args.eventType,
-      occurredAt,
-      loanId: payload.loanId,
-      toolName: payload.toolName,
-      status: payload.status,
-      startDate: payload.startDate,
-      endDate: payload.endDate,
-      lenderDisplayName: payload.lenderDisplayName,
-      borrowerDisplayName: payload.borrowerDisplayName,
-    };
-    const rawBody = JSON.stringify(bodyObject);
-    const timestampSeconds = Math.floor(Date.now() / 1000).toString();
-    const signature = await signWebhookPayload(
-      webhookSecret,
-      timestampSeconds,
-      rawBody,
-    );
+    const signer = new WebhookSigner(webhookSecret);
+    const { timestamp, signature } = await signer.sign(rawBody);
 
     let lastError = "";
     for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt += 1) {
@@ -83,23 +57,15 @@ export const dispatchLoanEvent = internalAction({
           headers: {
             "Content-Type": "application/json",
             "X-LendLoop-Event": args.eventType,
-            "X-LendLoop-Timestamp": timestampSeconds,
+            "X-LendLoop-Timestamp": timestamp,
             "X-LendLoop-Signature": signature,
           },
           body: rawBody,
         });
 
         if (response.ok) {
-          await ctx.runMutation(
-            internal.loans.recordAutomationActivityInternal,
-            {
-              idempotencyKey: `dispatch-ack:${idempotencyKey}`,
-              loanId: args.loanId,
-              eventType: `${args.eventType}.dispatched`,
-              summary:
-                EVENT_SUMMARIES[args.eventType] ?? "Notification delivered",
-            },
-          );
+          // Delivery confirmation is written back idempotently by n8n via
+          // POST /webhooks/n8n/automation-ack, avoiding duplicate audit entries.
           return;
         }
 
@@ -118,10 +84,10 @@ export const dispatchLoanEvent = internalAction({
     );
 
     await ctx.runMutation(internal.loans.recordAutomationActivityInternal, {
-      idempotencyKey: `dispatch-failed:${idempotencyKey}`,
+      idempotencyKey: `dispatch-failed:${minimizedPayload.idempotencyKey}`,
       loanId: args.loanId,
       eventType: `${args.eventType}.failed`,
-      summary: "Notification delivery failed (queued for retry review)",
+      summary: "Notification delivery failed",
     });
   },
 });

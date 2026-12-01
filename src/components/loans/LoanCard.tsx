@@ -9,12 +9,12 @@ import {
   getTodayIsoDate,
   type LoanStatus,
 } from "@convex/lib/validation";
-import { LoanStatusBadge, TrustedLenderBadge } from "./StatusBadges";
+import { LoanStatusBadge, TrustedLenderBadge } from "@/components/ui/StatusBadges";
 import { Bell, Calendar, Check, RotateCcw, X } from "lucide-react";
 
 export interface EnrichedLoan {
-  _id: Id<"loans">;
-  toolId: Id<"tools">;
+  _id: string;
+  toolId: string;
   toolName: string;
   startDate: string;
   endDate: string;
@@ -27,7 +27,7 @@ export interface EnrichedLoan {
   lastReminderSentAt?: number;
   lastAutomationMessage?: string;
   automationEvents: {
-    _id: Id<"automationEvents">;
+    _id: string;
     eventType: string;
     summary: string;
     createdAt: number;
@@ -54,7 +54,7 @@ export function LoanCard({
     setBusyAction(decision);
     setError(null);
     try {
-      await decideRequest({ loanId: loan._id, decision });
+      await decideRequest({ loanId: loan._id as Id<"loans">, decision });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Action failed.");
     } finally {
@@ -66,7 +66,7 @@ export function LoanCard({
     setBusyAction("returned");
     setError(null);
     try {
-      await markReturned({ loanId: loan._id });
+      await markReturned({ loanId: loan._id as Id<"loans"> });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Action failed.");
     } finally {

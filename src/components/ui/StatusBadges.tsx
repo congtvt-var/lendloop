@@ -4,7 +4,7 @@ import {
   type LoanStatus,
   type ToolCategory,
   type ToolCondition,
-} from "@convex/lib/validation";
+} from "@convex/domain/types";
 import { ShieldCheck } from "lucide-react";
 
 export function CategoryBadge({ category }: { category: ToolCategory }) {

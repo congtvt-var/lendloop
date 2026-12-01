@@ -1,7 +1,6 @@
 /**
- * Cryptographic HMAC-SHA256 helpers built strictly on the Web Crypto API so
- * they execute identically in Convex's V8 isolate runtime, Next.js Edge/Node,
- * and Vitest without Node-only built-ins.
+ * Cryptographic HMAC-SHA256 helpers and WebhookSigner class built on the Web
+ * Crypto API so they run identically in Convex V8, Next.js, and Vitest.
  */
 
 const DEFAULT_MAX_TIMESTAMP_SKEW_SECONDS = 300;
@@ -13,10 +12,6 @@ function toHex(bytes: Uint8Array): string {
     .join("");
 }
 
-/**
- * Constant-time string/byte comparison to prevent timing side-channel leaks
- * when verifying HMAC signatures.
- */
 export function constantTimeEqual(a: string, b: string): boolean {
   const encoder = new TextEncoder();
   const aBytes = encoder.encode(a);
@@ -36,32 +31,25 @@ async function importHmacKey(secret: string): Promise<CryptoKey> {
   if (!secret) {
     throw new Error("Webhook secret must be configured and non-empty.");
   }
-  const keyData = new TextEncoder().encode(secret);
   return crypto.subtle.importKey(
     "raw",
-    keyData,
+    new TextEncoder().encode(secret),
     { name: "HMAC", hash: "SHA-256" },
     false,
     ["sign"],
   );
 }
 
-/**
- * Computes `sha256=<hex>` over `${timestamp}.${canonicalPayload}`.
- * Binding the timestamp into the signed payload prevents replay attacks even
- * if an attacker mutates the timestamp header.
- */
 export async function signWebhookPayload(
   secret: string,
   timestampSeconds: string,
   canonicalPayload: string,
 ): Promise<string> {
   const key = await importHmacKey(secret);
-  const signedMessage = `${timestampSeconds}.${canonicalPayload}`;
   const signatureBuffer = await crypto.subtle.sign(
     "HMAC",
     key,
-    new TextEncoder().encode(signedMessage),
+    new TextEncoder().encode(`${timestampSeconds}.${canonicalPayload}`),
   );
   return `${SIGNATURE_PREFIX}${toHex(new Uint8Array(signatureBuffer))}`;
 }
@@ -79,10 +67,6 @@ export type VerifyWebhookResult =
   | { ok: true }
   | { ok: false; reason: string };
 
-/**
- * Verifies an incoming webhook request's timestamp window and HMAC-SHA256
- * signature. Fails closed whenever secrets or headers are missing/invalid.
- */
 export async function verifyWebhookSignature(
   input: VerifyWebhookInput,
 ): Promise<VerifyWebhookResult> {
@@ -123,4 +107,46 @@ export async function verifyWebhookSignature(
   }
 
   return { ok: true };
+}
+
+/**
+ * Encapsulates webhook signing and verification policy for a shared secret.
+ */
+export class WebhookSigner {
+  constructor(
+    private readonly secret: string | undefined,
+    private readonly maxSkewSeconds: number = DEFAULT_MAX_TIMESTAMP_SKEW_SECONDS,
+  ) {}
+
+  async sign(canonicalPayload: string, nowMs: number = Date.now()): Promise<{
+    timestamp: string;
+    signature: string;
+  }> {
+    if (!this.secret) {
+      throw new Error("Webhook secret must be configured and non-empty.");
+    }
+    const timestamp = Math.floor(nowMs / 1000).toString();
+    const signature = await signWebhookPayload(
+      this.secret,
+      timestamp,
+      canonicalPayload,
+    );
+    return { timestamp, signature };
+  }
+
+  async verify(
+    signatureHeader: string | null,
+    timestampHeader: string | null,
+    canonicalPayload: string,
+    nowMs: number = Date.now(),
+  ): Promise<VerifyWebhookResult> {
+    return verifyWebhookSignature({
+      secret: this.secret,
+      signatureHeader,
+      timestampHeader,
+      canonicalPayload,
+      nowMs,
+      maxSkewSeconds: this.maxSkewSeconds,
+    });
+  }
 }

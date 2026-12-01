@@ -2,7 +2,7 @@
 
 import { SignedIn, SignedOut } from "@clerk/nextjs";
 import { Dashboard } from "@/components/Dashboard";
-import { PublicBoard } from "@/components/PublicBoard";
+import { PublicBoard } from "@/components/tools/PublicBoard";
 
 export default function HomePage() {
   return (
