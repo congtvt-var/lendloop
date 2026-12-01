@@ -34,7 +34,11 @@ export class ConvexUserRepository implements UserRepository {
   }
 
   async findById(userId: string): Promise<UserEntity | null> {
-    return await this.ctx.db.get(userId as Id<"users">);
+    const normalizedId = this.ctx.db.normalizeId("users", userId);
+    if (!normalizedId) {
+      return null;
+    }
+    return await this.ctx.db.get(normalizedId);
   }
 
   async findByIds(userIds: string[]): Promise<UserEntity[]> {
@@ -71,7 +75,11 @@ export class ConvexToolRepository implements ToolRepository {
   constructor(private readonly ctx: AnyDbCtx) {}
 
   async findById(toolId: string): Promise<ToolEntity | null> {
-    return await this.ctx.db.get(toolId as Id<"tools">);
+    const normalizedId = this.ctx.db.normalizeId("tools", toolId);
+    if (!normalizedId) {
+      return null;
+    }
+    return await this.ctx.db.get(normalizedId);
   }
 
   async listAvailable(): Promise<ToolEntity[]> {
@@ -132,7 +140,11 @@ export class ConvexLoanRepository implements LoanRepository {
   constructor(private readonly ctx: AnyDbCtx) {}
 
   async findById(loanId: string): Promise<LoanEntity | null> {
-    return await this.ctx.db.get(loanId as Id<"loans">);
+    const normalizedId = this.ctx.db.normalizeId("loans", loanId);
+    if (!normalizedId) {
+      return null;
+    }
+    return await this.ctx.db.get(normalizedId);
   }
 
   async listByToolAndStatus(

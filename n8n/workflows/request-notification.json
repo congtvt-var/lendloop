@@ -14,7 +14,10 @@
       "name": "Loan Event Webhook",
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2,
-      "position": [220, 300],
+      "position": [
+        220,
+        300
+      ],
       "webhookId": "lendloop-request-event"
     },
     {
@@ -25,7 +28,10 @@
       "name": "Verify HMAC Signature",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [440, 300]
+      "position": [
+        440,
+        300
+      ]
     },
     {
       "parameters": {
@@ -42,7 +48,10 @@
       "name": "Signature Valid?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2,
-      "position": [660, 300]
+      "position": [
+        660,
+        300
+      ]
     },
     {
       "parameters": {
@@ -56,17 +65,23 @@
       "name": "Respond 401 Unauthorized",
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.1,
-      "position": [900, 460]
+      "position": [
+        900,
+        460
+      ]
     },
     {
       "parameters": {
-        "jsCode": "const crypto = require('crypto');\nconst data = $input.first().json;\nconst text = `[LendLoop -> ${data.recipientDisplayName} (${data.recipientRole})] ${data.message}`;\n\nconst writeBackObj = {\n  idempotencyKey: data.idempotencyKey,\n  loanId: data.loanId,\n  eventType: `${data.eventType}.notified`,\n  summary: 'Notification delivered'\n};\nconst writeBackRawBody = JSON.stringify(writeBackObj);\nconst ts = Math.floor(Date.now() / 1000).toString();\nconst signature = 'sha256=' + crypto\n  .createHmac('sha256', $env.LENDLOOP_WEBHOOK_SECRET)\n  .update(`${ts}.${writeBackRawBody}`)\n  .digest('hex');\n\nconsole.log(JSON.stringify({ channel: 'lendloop-notification', loanId: data.loanId, eventType: data.eventType, recipientRole: data.recipientRole, message: text }));\n\nreturn [{\n  json: {\n    notificationText: text,\n    hasExternalWebhook: Boolean($env.LENDLOOP_NOTIFICATION_WEBHOOK_URL),\n    writeBackRawBody,\n    writeBackTimestamp: ts,\n    writeBackSignature: signature\n  }\n}];"
+        "jsCode": "const crypto = require('crypto');\nconst data = $input.first().json;\nconst text = `[LendLoop -> ${data.recipientDisplayName} (${data.recipientRole})] ${data.message}`;\n\nconst writeBackObj = {\n  idempotencyKey: data.idempotencyKey,\n  loanId: data.loanId,\n  eventType: `${data.eventType}.notified`,\n  summary: 'Notification delivered'\n};\nconst writeBackRawBody = JSON.stringify(writeBackObj);\nconst ts = Math.floor(Date.now() / 1000).toString();\nconst signature = 'sha256=' + crypto\n  .createHmac('sha256', $env.LENDLOOP_WEBHOOK_SECRET)\n  .update(`${ts}.${writeBackRawBody}`)\n  .digest('hex');\n\nconsole.log(JSON.stringify({ channel: 'lendloop-notification', loanId: data.loanId, eventType: data.eventType, recipientRole: data.recipientRole, message: text }));\n\nreturn [{\n  json: {\n    notificationText: text,\n    hasExternalWebhook: Boolean($env.LENDLOOP_NOTIFICATION_WEBHOOK_URL),\n    writeBackUrl: `${($env.CONVEX_HTTP_SITE_URL || '').replace(/\\/+$/, '')}/webhooks/n8n/automation-ack`,\n    writeBackRawBody,\n    writeBackTimestamp: ts,\n    writeBackSignature: signature\n  }\n}];"
       },
       "id": "format-and-sign",
       "name": "Format Minimal Alert & Sign Write-Back",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [900, 200]
+      "position": [
+        900,
+        200
+      ]
     },
     {
       "parameters": {
@@ -83,7 +98,10 @@
       "name": "External Sink Configured?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2,
-      "position": [1120, 200]
+      "position": [
+        1120,
+        200
+      ]
     },
     {
       "parameters": {
@@ -98,7 +116,10 @@
       "name": "Send Notification (Slack/Discord)",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [1360, 100],
+      "position": [
+        1360,
+        100
+      ],
       "retryOnFail": true,
       "maxTries": 3,
       "waitBetweenTries": 2000
@@ -106,7 +127,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "={{ $env.CONVEX_HTTP_SITE_URL }}/webhooks/n8n/automation-ack",
+        "url": "={{ $('Format Minimal Alert & Sign Write-Back').item.json.writeBackUrl }}",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
@@ -134,7 +155,10 @@
       "name": "Write Back Notification Ack",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [1600, 200],
+      "position": [
+        1600,
+        200
+      ],
       "retryOnFail": true,
       "maxTries": 3,
       "waitBetweenTries": 2000
@@ -151,7 +175,10 @@
       "name": "Respond 200 OK",
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.1,
-      "position": [1820, 200]
+      "position": [
+        1820,
+        200
+      ]
     }
   ],
   "connections": {

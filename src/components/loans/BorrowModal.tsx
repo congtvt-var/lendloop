@@ -5,6 +5,7 @@ import { useMutation } from "convex/react";
 import { api } from "@convex/_generated/api";
 import type { Id } from "@convex/_generated/dataModel";
 import { getTodayIsoDate } from "@convex/lib/validation";
+import { formatUserError } from "@/lib/formatError";
 import { X } from "lucide-react";
 
 export function BorrowModal({
@@ -38,9 +39,7 @@ export function BorrowModal({
       });
       onClose();
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Failed to send borrow request.",
-      );
+      setError(formatUserError(err, "Failed to send borrow request."));
     } finally {
       setSubmitting(false);
     }

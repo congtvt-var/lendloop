@@ -9,6 +9,7 @@ import {
   getTodayIsoDate,
   type LoanStatus,
 } from "@convex/lib/validation";
+import { formatUserError } from "@/lib/formatError";
 import { LoanStatusBadge, TrustedLenderBadge } from "@/components/ui/StatusBadges";
 import { Bell, Calendar, Check, RotateCcw, X } from "lucide-react";
 
@@ -56,7 +57,7 @@ export function LoanCard({
     try {
       await decideRequest({ loanId: loan._id as Id<"loans">, decision });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Action failed.");
+      setError(formatUserError(err, "Action failed."));
     } finally {
       setBusyAction(null);
     }
@@ -68,7 +69,7 @@ export function LoanCard({
     try {
       await markReturned({ loanId: loan._id as Id<"loans"> });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Action failed.");
+      setError(formatUserError(err, "Action failed."));
     } finally {
       setBusyAction(null);
     }

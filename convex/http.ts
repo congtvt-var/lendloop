@@ -1,6 +1,5 @@
 import { httpRouter } from "convex/server";
 import { internal } from "./_generated/api";
-import type { Id } from "./_generated/dataModel";
 import { httpAction } from "./_generated/server";
 import {
   handleAutomationAckHttpRequest,
@@ -30,10 +29,7 @@ http.route({
       request,
       secret: process.env.LENDLOOP_WEBHOOK_SECRET,
       recordAutomation: (input) =>
-        ctx.runMutation(internal.loans.recordAutomationActivityInternal, {
-          ...input,
-          loanId: input.loanId as Id<"loans">,
-        }),
+        ctx.runMutation(internal.loans.recordAutomationActivityInternal, input),
     });
   }),
 });

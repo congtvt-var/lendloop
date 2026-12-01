@@ -5,6 +5,7 @@ import { api } from "@convex/_generated/api";
 import type { Id } from "@convex/_generated/dataModel";
 import type { ToolCategory, ToolCondition } from "@convex/domain/types";
 import { useState } from "react";
+import { formatUserError } from "@/lib/formatError";
 import { AdminPanelTab } from "./admin/AdminPanelTab";
 import { Navbar, type DashboardTab } from "./layout/Navbar";
 import { BorrowModal } from "./loans/BorrowModal";
@@ -78,9 +79,7 @@ export function Dashboard() {
     try {
       await removeTool({ toolId });
     } catch (err) {
-      setActionError(
-        err instanceof Error ? err.message : "Could not delete listing.",
-      );
+      setActionError(formatUserError(err, "Could not delete listing."));
     }
   }
 
@@ -89,9 +88,7 @@ export function Dashboard() {
     try {
       await setTrustedLender({ userId, isTrusted });
     } catch (err) {
-      setActionError(
-        err instanceof Error ? err.message : "Could not update lender status.",
-      );
+      setActionError(formatUserError(err, "Could not update lender status."));
     }
   }
 

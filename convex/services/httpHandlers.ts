@@ -1,4 +1,5 @@
 import { WebhookSigner } from "../lib/security";
+import { isValidIsoDate } from "../lib/validation";
 
 export interface OverdueLoansResponsePayload {
   todayIso: string;
@@ -49,6 +50,12 @@ export async function handleOverdueLoansHttpRequest(params: {
 
   const url = new URL(params.request.url);
   const todayParam = url.searchParams.get("today") ?? undefined;
+  if (todayParam !== undefined && !isValidIsoDate(todayParam)) {
+    return jsonResponse(
+      { error: "Invalid 'today' query parameter; expected YYYY-MM-DD" },
+      400,
+    );
+  }
   const overdue = await params.fetchOverdueLoans(todayParam);
   return jsonResponse(overdue, 200);
 }

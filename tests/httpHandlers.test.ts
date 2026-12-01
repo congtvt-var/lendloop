@@ -62,6 +62,23 @@ describe("HTTP webhook endpoint handlers", () => {
     });
     expect(noDateRes.status).toBe(200);
     expect(await noDateRes.json()).toEqual({ todayIso: "2026-12-02", loans: [] });
+
+    // Malformed ?today param -> 400
+    const badDateRes = await handleOverdueLoansHttpRequest({
+      request: new Request(
+        "https://example.convex.site/webhooks/n8n/overdue-loans?today=not-a-date",
+        {
+          headers: {
+            "X-LendLoop-Timestamp": timestamp,
+            "X-LendLoop-Signature": signature,
+          },
+        },
+      ),
+      secret,
+      fetchOverdueLoans,
+      nowMs,
+    });
+    expect(badDateRes.status).toBe(400);
   });
 
   it("handles POST /webhooks/n8n/automation-ack auth, validation, not-found, and success", async () => {

@@ -87,7 +87,7 @@ export const getOverdueLoansInternal = internalQuery({
 export const recordAutomationActivityInternal = internalMutation({
   args: {
     idempotencyKey: v.string(),
-    loanId: v.id("loans"),
+    loanId: v.string(),
     eventType: v.string(),
     summary: v.string(),
   },

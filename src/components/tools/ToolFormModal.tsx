@@ -12,6 +12,7 @@ import {
   type ToolCategory,
   type ToolCondition,
 } from "@convex/lib/validation";
+import { formatUserError } from "@/lib/formatError";
 import { X } from "lucide-react";
 
 interface InitialToolValues {
@@ -70,7 +71,7 @@ export function ToolFormModal({
       }
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to save tool.");
+      setError(formatUserError(err, "Failed to save tool."));
     } finally {
       setSubmitting(false);
     }
