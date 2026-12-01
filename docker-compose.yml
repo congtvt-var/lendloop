@@ -1,0 +1,35 @@
+services:
+  n8n:
+    image: docker.n8n.io/n8nio/n8n:latest
+    container_name: lendloop-n8n
+    restart: unless-stopped
+    ports:
+      - "${N8N_PORT:-5678}:5678"
+    environment:
+      - N8N_HOST=${N8N_HOST:-localhost}
+      - N8N_PORT=5678
+      - N8N_PROTOCOL=${N8N_PROTOCOL:-http}
+      - WEBHOOK_URL=${WEBHOOK_URL:-http://localhost:5678/}
+      - N8N_ENCRYPTION_KEY=${N8N_ENCRYPTION_KEY:?Set N8N_ENCRYPTION_KEY in .env}
+      - GENERIC_TIMEZONE=${N8N_TIMEZONE:-UTC}
+      - TZ=${N8N_TIMEZONE:-UTC}
+      # Allow built-in Node crypto module and shared secret env lookup in workflow nodes
+      # without hardcoding any credentials inside exported workflow JSON files.
+      - N8N_BLOCK_ENV_ACCESS_IN_NODE=false
+      - NODE_FUNCTION_ALLOW_BUILTIN=crypto
+      # Shared integration config consumed via $env.* inside n8n workflows
+      - LENDLOOP_WEBHOOK_SECRET=${LENDLOOP_WEBHOOK_SECRET:?Set LENDLOOP_WEBHOOK_SECRET in .env}
+      - CONVEX_HTTP_SITE_URL=${CONVEX_HTTP_SITE_URL:?Set CONVEX_HTTP_SITE_URL in .env}
+      - LENDLOOP_NOTIFICATION_WEBHOOK_URL=${LENDLOOP_NOTIFICATION_WEBHOOK_URL:-}
+      - LENDLOOP_ERROR_ALERT_WEBHOOK_URL=${LENDLOOP_ERROR_ALERT_WEBHOOK_URL:-}
+    volumes:
+      - n8n_data:/home/node/.n8n
+      - ./n8n/workflows:/workflows:ro
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:5678/healthz || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+volumes:
+  n8n_data:

@@ -1,0 +1,97 @@
+{
+  "name": "LendLoop - Error Handler",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "error-trigger",
+      "name": "Error Trigger",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [220, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const err = $input.first().json;\nconst workflowName = err.workflow?.name || 'Unknown Workflow';\nconst executionId = err.execution?.id || 'unknown';\nconst lastNode = err.execution?.lastNodeExecuted || 'unknown';\nconst errorMessage = err.execution?.error?.message || 'Unexpected workflow failure';\n\nconst alertText = `[LendLoop n8n ALERT] Workflow \"${workflowName}\" failed at node \"${lastNode}\" (execution ${executionId}): ${errorMessage}`;\nconsole.error(JSON.stringify({ level: 'error', workflowName, executionId, lastNode, errorMessage, timestamp: new Date().toISOString() }));\n\nreturn [{\n  json: {\n    alertText,\n    hasAlertWebhook: Boolean($env.LENDLOOP_ERROR_ALERT_WEBHOOK_URL)\n  }\n}];"
+      },
+      "id": "format-error-alert",
+      "name": "Format Error Alert",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [460, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ $json.hasAlertWebhook }}",
+              "value2": true
+            }
+          ]
+        }
+      },
+      "id": "if-alert-webhook",
+      "name": "Alert Webhook Configured?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [700, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.LENDLOOP_ERROR_ALERT_WEBHOOK_URL }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { \"text\": $json.alertText } }}",
+        "options": {}
+      },
+      "id": "send-error-alert",
+      "name": "Notify Error Channel",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [940, 200],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    }
+  ],
+  "connections": {
+    "Error Trigger": {
+      "main": [
+        [
+          {
+            "node": "Format Error Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Error Alert": {
+      "main": [
+        [
+          {
+            "node": "Alert Webhook Configured?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Alert Webhook Configured?": {
+      "main": [
+        [
+          {
+            "node": "Notify Error Channel",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}
