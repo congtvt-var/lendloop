@@ -5,11 +5,14 @@ import {
   type ToolCategory,
   type ToolCondition,
 } from "@convex/domain/types";
+import { getCategoryIcon } from "@/lib/uiHelpers";
 import { ShieldCheck } from "lucide-react";
 
 export function CategoryBadge({ category }: { category: ToolCategory }) {
+  const Icon = getCategoryIcon(category);
   return (
-    <span className="inline-flex items-center rounded-md bg-stone-100 px-2 py-0.5 text-xs font-medium text-stone-700 ring-1 ring-inset ring-stone-200">
+    <span className="inline-flex items-center gap-1.5 rounded-md bg-stone-100 px-2 py-0.5 text-xs font-medium text-stone-800 ring-1 ring-inset ring-stone-300/70">
+      <Icon className="h-3.5 w-3.5 text-stone-600" aria-hidden="true" />
       {TOOL_CATEGORY_LABELS[category] ?? category}
     </span>
   );
@@ -17,7 +20,7 @@ export function CategoryBadge({ category }: { category: ToolCategory }) {
 
 export function ConditionBadge({ condition }: { condition: ToolCondition }) {
   return (
-    <span className="inline-flex items-center rounded-md bg-zinc-50 px-2 py-0.5 text-xs font-medium text-zinc-600 ring-1 ring-inset ring-zinc-200">
+    <span className="inline-flex items-center rounded-md bg-[#F5F3EE] px-2 py-0.5 text-xs font-medium text-stone-700 ring-1 ring-inset ring-stone-200">
       {TOOL_CONDITION_LABELS[condition] ?? condition}
     </span>
   );
@@ -30,25 +33,31 @@ export function AvailabilityBadge({
 }) {
   if (status === "available") {
     return (
-      <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700 ring-1 ring-inset ring-emerald-600/20">
-        <span className="h-1.5 w-1.5 rounded-full bg-emerald-600" />
+      <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-900 ring-1 ring-inset ring-emerald-700/20">
+        <span
+          className="h-1.5 w-1.5 rounded-full bg-emerald-700"
+          aria-hidden="true"
+        />
         Available
       </span>
     );
   }
   return (
-    <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-medium text-amber-800 ring-1 ring-inset ring-amber-600/20">
-      <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
+    <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-900 ring-1 ring-inset ring-amber-700/25">
+      <span
+        className="h-1.5 w-1.5 rounded-full bg-amber-600"
+        aria-hidden="true"
+      />
       Borrowed
     </span>
   );
 }
 
 const LOAN_STATUS_STYLES: Record<LoanStatus, string> = {
-  pending: "bg-sky-50 text-sky-700 ring-sky-600/20",
-  approved: "bg-emerald-50 text-emerald-700 ring-emerald-600/20",
-  declined: "bg-rose-50 text-rose-700 ring-rose-600/20",
-  returned: "bg-stone-100 text-stone-700 ring-stone-300",
+  pending: "bg-sky-50 text-sky-900 ring-sky-700/25",
+  approved: "bg-emerald-50 text-emerald-900 ring-emerald-700/25",
+  declined: "bg-rose-50 text-rose-900 ring-rose-700/25",
+  returned: "bg-stone-100 text-stone-800 ring-stone-300",
 };
 
 export function LoanStatusBadge({
@@ -60,14 +69,18 @@ export function LoanStatusBadge({
 }) {
   if (isOverdue) {
     return (
-      <span className="inline-flex items-center rounded-full bg-red-50 px-2.5 py-0.5 text-xs font-semibold text-red-700 ring-1 ring-inset ring-red-600/30">
+      <span className="inline-flex items-center gap-1 rounded-full bg-red-50 px-2.5 py-0.5 text-xs font-semibold text-red-900 ring-1 ring-inset ring-red-700/30">
+        <span
+          className="h-1.5 w-1.5 rounded-full bg-red-600"
+          aria-hidden="true"
+        />
         Overdue
       </span>
     );
   }
   return (
     <span
-      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium capitalize ring-1 ring-inset ${LOAN_STATUS_STYLES[status]}`}
+      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold capitalize ring-1 ring-inset ${LOAN_STATUS_STYLES[status]}`}
     >
       {status}
     </span>
@@ -76,8 +89,8 @@ export function LoanStatusBadge({
 
 export function TrustedLenderBadge() {
   return (
-    <span className="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-700 ring-1 ring-inset ring-indigo-600/20">
-      <ShieldCheck className="h-3.5 w-3.5" />
+    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-900/10 px-2 py-0.5 text-xs font-semibold text-emerald-900 ring-1 ring-inset ring-emerald-900/20">
+      <ShieldCheck className="h-3.5 w-3.5 text-emerald-800" aria-hidden="true" />
       Trusted Lender
     </span>
   );

@@ -71,10 +71,7 @@ export function Dashboard() {
   const pendingIncomingCount =
     incomingRequests?.filter((r) => r.status === "pending").length ?? 0;
 
-  async function handleDeleteTool(toolId: Id<"tools">, toolName: string) {
-    if (!window.confirm(`Remove "${toolName}" from LendLoop?`)) {
-      return;
-    }
+  async function handleDeleteTool(toolId: Id<"tools">) {
     setActionError(null);
     try {
       await removeTool({ toolId });
@@ -93,7 +90,7 @@ export function Dashboard() {
   }
 
   return (
-    <div className="min-h-screen bg-stone-50">
+    <div className="min-h-screen bg-[#FAF9F6]">
       <Navbar
         isAdmin={isAdmin}
         isTrustedLender={Boolean(currentUser?.isTrustedLender)}
@@ -112,13 +109,16 @@ export function Dashboard() {
 
       <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
         {actionError && (
-          <div className="mb-6 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
+          <div
+            role="alert"
+            className="mb-6 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-800"
+          >
             {actionError}
           </div>
         )}
 
         {!isSynced ? (
-          <div className="rounded-xl border border-stone-200 bg-white p-8 text-center text-sm text-zinc-500">
+          <div className="rounded-xl border border-stone-200 bg-white p-8 text-center text-sm text-stone-600">
             Syncing your neighbor profile...
           </div>
         ) : (
