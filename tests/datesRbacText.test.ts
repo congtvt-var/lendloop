@@ -126,6 +126,10 @@ describe("date helpers, overlap predicates, and text privacy", () => {
     expect(findOverlappingRange(existing, "2026-12-11", "2026-12-15")).toEqual([
       existing[0],
     ]);
+    // Overdue unreturned floorEndDate keeps loan overlapping through today
+    expect(
+      findOverlappingRange(existing, "2026-12-14", "2026-12-15", undefined, "2026-12-14"),
+    ).toEqual([existing[0]]);
   });
 
   it("validates text bounds, derives non-email display names, and identifies automation keys", () => {

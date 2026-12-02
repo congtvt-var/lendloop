@@ -2,10 +2,11 @@
 
 import { ClerkProvider, useAuth } from "@clerk/nextjs";
 import { ConvexProviderWithClerk } from "convex/react-clerk";
-import { useEffect, useRef, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useMutation } from "convex/react";
 import { api } from "@convex/_generated/api";
 import { getConvexClient, isConfiguredEnvValue } from "@/lib/convexClient";
+import { PRIMARY_BUTTON_CLASS } from "@/components/ui/formStyles";
 
 const moduleConvexUrl = process.env.NEXT_PUBLIC_CONVEX_URL;
 const moduleConvexClient = getConvexClient(moduleConvexUrl);
@@ -14,21 +15,53 @@ function UserSyncGate({ children }: { children: ReactNode }) {
   const { isSignedIn, userId } = useAuth();
   const syncUser = useMutation(api.users.syncCurrentUser);
   const syncedForUserRef = useRef<string | null>(null);
+  const [syncError, setSyncError] = useState<string | null>(null);
+
+  const runSync = useCallback(() => {
+    if (!userId) return;
+    setSyncError(null);
+    syncedForUserRef.current = userId;
+    syncUser().catch((err) => {
+      console.error("Failed to sync Clerk user into Convex:", err);
+      syncedForUserRef.current = null;
+      setSyncError("Could not connect your neighbor profile. Please retry.");
+    });
+  }, [userId, syncUser]);
 
   useEffect(() => {
     if (!isSignedIn || !userId) {
       syncedForUserRef.current = null;
+      setSyncError(null);
       return;
     }
     if (syncedForUserRef.current === userId) {
       return;
     }
-    syncedForUserRef.current = userId;
-    syncUser().catch((err) => {
-      console.error("Failed to sync Clerk user into Convex:", err);
-      syncedForUserRef.current = null;
-    });
-  }, [isSignedIn, userId, syncUser]);
+    runSync();
+  }, [isSignedIn, userId, runSync]);
+
+  if (syncError) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-canvas p-6">
+        <div
+          role="alert"
+          className="max-w-md rounded-xl border border-rose-200 bg-surface p-6 text-center shadow-sm"
+        >
+          <h1 className="text-base font-semibold text-ink">
+            Profile sync paused
+          </h1>
+          <p className="mt-2 text-sm text-ink-muted">{syncError}</p>
+          <button
+            type="button"
+            onClick={runSync}
+            className={`mt-4 ${PRIMARY_BUTTON_CLASS}`}
+          >
+            Retry sync
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   return <>{children}</>;
 }

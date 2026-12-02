@@ -1,6 +1,6 @@
 "use client";
 
-import type { KeyboardEvent } from "react";
+import { useRef, type KeyboardEvent } from "react";
 import { UserButton } from "@clerk/nextjs";
 import { Plus, Shield } from "lucide-react";
 import { BrandLogo } from "@/components/layout/BrandLogo";
@@ -51,19 +51,26 @@ export function Navbar({
     ...(isAdmin ? [{ id: "admin" as const, label: "Admin" }] : []),
   ];
 
+  const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
+
+  function focusTabAt(nextIndex: number) {
+    onSelectTab(tabs[nextIndex].id);
+    tabRefs.current[nextIndex]?.focus();
+  }
+
   function handleTabKeyDown(event: KeyboardEvent<HTMLButtonElement>, index: number) {
     if (event.key === "ArrowRight") {
       event.preventDefault();
-      onSelectTab(tabs[(index + 1) % tabs.length].id);
+      focusTabAt((index + 1) % tabs.length);
     } else if (event.key === "ArrowLeft") {
       event.preventDefault();
-      onSelectTab(tabs[(index - 1 + tabs.length) % tabs.length].id);
+      focusTabAt((index - 1 + tabs.length) % tabs.length);
     } else if (event.key === "Home") {
       event.preventDefault();
-      onSelectTab(tabs[0].id);
+      focusTabAt(0);
     } else if (event.key === "End") {
       event.preventDefault();
-      onSelectTab(tabs[tabs.length - 1].id);
+      focusTabAt(tabs.length - 1);
     }
   }
 
@@ -102,6 +109,9 @@ export function Navbar({
           return (
             <button
               key={tab.id}
+              ref={(el) => {
+                tabRefs.current[index] = el;
+              }}
               type="button"
               role="tab"
               aria-selected={active}

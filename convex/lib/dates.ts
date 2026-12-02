@@ -89,12 +89,16 @@ export function findOverlappingRange<
   startDate: string,
   endDate: string,
   excludeId?: string,
+  floorEndDate?: string,
 ): T[] {
-  return items.filter(
-    (item) =>
-      item._id !== excludeId &&
-      dateRangesOverlap(startDate, endDate, item.startDate, item.endDate),
-  );
+  return items.filter((item) => {
+    if (item._id === excludeId) {
+      return false;
+    }
+    const effectiveEnd =
+      floorEndDate && item.endDate < floorEndDate ? floorEndDate : item.endDate;
+    return dateRangesOverlap(startDate, endDate, item.startDate, effectiveEnd);
+  });
 }
 
 export function buildOverdueReminderIdempotencyKey(

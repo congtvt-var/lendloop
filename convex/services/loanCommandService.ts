@@ -4,7 +4,11 @@ import {
   ValidationError,
 } from "../domain/errors";
 import type { ActorIdentity } from "../domain/types";
-import { findOverlappingRange, validateBorrowDateRange } from "../lib/dates";
+import {
+  findOverlappingRange,
+  getTodayIsoDate,
+  validateBorrowDateRange,
+} from "../lib/dates";
 import {
   assertCanDecideLoan,
   assertCanMarkReturned,
@@ -58,10 +62,13 @@ export class LoanCommandService {
       input.toolId,
       "approved",
     );
+    const todayIso = getTodayIsoDate(now);
     const overlappingApproved = findOverlappingRange(
       approvedLoans,
       input.startDate,
       input.endDate,
+      undefined,
+      todayIso,
     );
     if (overlappingApproved.length > 0) {
       throw new ConflictError(
@@ -121,11 +128,13 @@ export class LoanCommandService {
         loan.toolId,
         "approved",
       );
+      const todayIso = getTodayIsoDate(now);
       const conflicts = findOverlappingRange(
         existingApproved,
         loan.startDate,
         loan.endDate,
         loan._id,
+        todayIso,
       );
       if (conflicts.length > 0) {
         throw new ConflictError("Another approved loan overlaps these dates.");

@@ -193,8 +193,30 @@ describe("LoanCommandService", () => {
     await expect(service.markReturned(bob, bobLoanId)).rejects.toThrow(
       ForbiddenError,
     );
+    // Returning Bob's loan frees those dates cleanly, and an overdue loan blocks today until returned
     await service.markReturned(alice, bobLoanId);
     expect((await loans.findById(bobLoanId))?.status).toBe("returned");
+
+    // Overdue loan ending Nov 30 still physically blocks Dec 1 requests until returned
+    const overdueLoanId = await loans.insert({
+      toolId: drillId,
+      toolNameSnapshot: "Hammer Drill",
+      lenderId: alice.userId,
+      borrowerId: bob.userId,
+      startDate: "2026-11-28",
+      endDate: "2026-11-30",
+      status: "approved",
+      createdAt: fixedNow,
+      updatedAt: fixedNow,
+    });
+    await expect(
+      service.requestBorrow(dan, {
+        toolId: drillId,
+        startDate: "2026-12-01",
+        endDate: "2026-12-02",
+      }),
+    ).rejects.toThrow(ConflictError);
+    await service.markReturned(alice, overdueLoanId);
   });
 
   it("handles decline, missing entities, and overlapping approval guards", async () => {
