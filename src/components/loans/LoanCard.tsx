@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useMutation } from "convex/react";
 import { api } from "@convex/_generated/api";
 import { getLocalTodayIsoDate } from "@convex/domain/dates";
@@ -31,6 +31,10 @@ export function LoanCard({
   const [pendingAction, setPendingAction] =
     useState<PendingLoanAction | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setError(null);
+  }, [loan.status]);
 
   const todayIso = getLocalTodayIsoDate();
   const isOverdue = loan.status === "approved" && loan.endDate < todayIso;
