@@ -1,11 +1,18 @@
 import { v } from "convex/values";
 import { mutation, query } from "./_generated/server";
-import { categoryValidator, conditionValidator } from "./domain/validators";
-import { requireSignedInUser } from "./lib/auth";
+import { requireSignedInUser } from "./adapters/convex/auth";
 import {
   createToolCommandService,
   createToolQueryService,
-} from "./repositories/convexRepositories";
+} from "./adapters/convex/composition";
+import { categoryValidator, conditionValidator } from "./validators";
+
+const toolFieldsArgs = {
+  name: v.string(),
+  category: categoryValidator,
+  condition: conditionValidator,
+  description: v.string(),
+};
 
 export const listPublicAvailable = query({
   args: {},
@@ -20,10 +27,7 @@ export const listAuthenticated = query({
   },
   handler: async (ctx, args) => {
     const { actor } = await requireSignedInUser(ctx);
-    return await createToolQueryService(ctx).listAuthenticated(
-      actor,
-      args.category,
-    );
+    return await createToolQueryService(ctx).listAuthenticated(actor, args.category);
   },
 });
 
@@ -36,12 +40,7 @@ export const listMyListings = query({
 });
 
 export const create = mutation({
-  args: {
-    name: v.string(),
-    category: categoryValidator,
-    condition: conditionValidator,
-    description: v.string(),
-  },
+  args: toolFieldsArgs,
   handler: async (ctx, args) => {
     const { actor } = await requireSignedInUser(ctx);
     return await createToolCommandService(ctx).create(actor, args);
@@ -49,13 +48,7 @@ export const create = mutation({
 });
 
 export const update = mutation({
-  args: {
-    toolId: v.id("tools"),
-    name: v.string(),
-    category: categoryValidator,
-    condition: conditionValidator,
-    description: v.string(),
-  },
+  args: { toolId: v.id("tools"), ...toolFieldsArgs },
   handler: async (ctx, args) => {
     const { actor } = await requireSignedInUser(ctx);
     await createToolCommandService(ctx).update(actor, args);
@@ -63,9 +56,7 @@ export const update = mutation({
 });
 
 export const remove = mutation({
-  args: {
-    toolId: v.id("tools"),
-  },
+  args: { toolId: v.id("tools") },
   handler: async (ctx, args) => {
     const { actor } = await requireSignedInUser(ctx);
     await createToolCommandService(ctx).remove(actor, args.toolId);

@@ -5,13 +5,17 @@ import {
   conditionValidator,
   loanStatusValidator,
   userRoleValidator,
-} from "./domain/validators";
+} from "./validators";
 
+/*
+ * Availability is not stored on tools. It is derived from approved loans, so a
+ * tool can never disagree with its loans.
+ */
 export default defineSchema({
   users: defineTable({
     clerkId: v.string(),
     displayName: v.string(),
-    // Retained server-side only; never projected into public or neighbor queries.
+    // Server-side only. Never projected into public or neighbor-facing queries.
     email: v.optional(v.string()),
     role: userRoleValidator,
     isTrustedLender: v.boolean(),
@@ -48,10 +52,10 @@ export default defineSchema({
     createdAt: v.number(),
     updatedAt: v.number(),
   })
-    .index("by_tool", ["toolId"])
-    .index("by_lender", ["lenderId"])
     .index("by_borrower", ["borrowerId"])
-    .index("by_status", ["status"])
+    .index("by_lender", ["lenderId"])
+    // Serves "approved loans started by today" (availability) and "all loans in a status" (overdue).
+    .index("by_status_start", ["status", "startDate"])
     .index("by_tool_status", ["toolId", "status"]),
 
   automationEvents: defineTable({

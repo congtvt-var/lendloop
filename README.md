@@ -124,24 +124,29 @@ npm run build
 
 ### Project Structure
 
+Dependencies point inward: `domain` depends on nothing, `application` depends only on `domain` and its own ports, and `adapters`/`integrations` implement the outside world.
+
 ```text
 convex/
-├── domain/          # DomainError hierarchy, core enums/validators, NotificationFactory
-├── lib/             # Clerk auth resolver, HMAC WebhookSigner, dates, RBAC guards, text helpers
-├── services/        # Pure Query/Command/Automation services & HTTP webhook handlers
-├── repositories/    # Read/write Convex database adapters implementing repository ports
-├── schema.ts        # Tables & secondary indexes sharing single-source validators
-├── users.ts         # Thin Convex entrypoints delegating to UserQuery/CommandService
-├── tools.ts         # Thin Convex entrypoints delegating to ToolQuery/CommandService
-├── loans.ts         # Thin Convex entrypoints delegating to Loan/Automation services
-├── webhooks.ts      # Outbound signed HTTP dispatcher recording failures cleanly on loans
-└── http.ts          # Signed n8n HTTP endpoints
+├── domain/              # Pure rules, no Convex runtime: dates, loan state machine,
+│                        #   RBAC policies, validation limits, notifications, identity
+├── application/         # Use cases: Query and Command services per aggregate, plus ports.ts
+├── integrations/        # HMAC signing, canonical requests, webhook delivery policy,
+│                        #   loan notification dispatch, inbound n8n HTTP handlers
+├── adapters/convex/     # Convex implementations of ports + composition.ts (the only wiring point)
+├── validators.ts        # Convex validators generated from domain constants
+├── schema.ts            # Tables and indexes
+├── users.ts             # Entrypoints: parse args, call composition, return results
+├── tools.ts
+├── loans.ts             # Also parses raw n8n loan ids at the boundary
+├── webhooks.ts          # Scheduled delivery action (thin wiring)
+└── http.ts              # Signed n8n HTTP routes (thin wiring)
 
 src/
-├── hooks/           # Dashboard data hook separating queries/mutations from views
-├── types/           # Backend-derived FunctionReturnType aliases (zero drift/casts)
-├── lib/             # Module-scoped Convex client, error formatter, UI icon/time helpers
-└── components/      # Modular accessible UI (layout, tools, loans, admin, ui)
+├── hooks/               # Dashboard data hook separating queries and mutations from views
+├── types/               # Backend-derived FunctionReturnType aliases (no drift, no casts)
+├── lib/                 # Convex client, error formatting, categories, date/time formatting
+└── components/          # Accessible UI: layout, tools, loans, admin, providers, ui
 ```
 
 ### Promoting or Demoting an Admin User
@@ -159,14 +164,45 @@ npx convex run users:setRoleInternal '{"email":"neighbor@example.com","role":"us
 ## Security & Data-Minimization Decisions
 
 1. **Strict Public Projection (`tools.listPublicAvailable`):** Unauthenticated visitors receive strictly `{ _id, name, category }`. Owner IDs, display names, emails, conditions, and descriptions are stripped inside Convex before serialization.
-2. **Backend-Enforced RBAC (`convex/lib/auth.ts`, `convex/lib/validation.ts`):** Every query and mutation checks `ctx.auth.getUserIdentity()`, resolves the Convex `users` record, and enforces ownership/role guards (`assertCanUpdateTool`, `assertCanDeleteTool`, `assertCanDecideLoan`, `assertCanMarkReturned`, `assertAdmin`). Client code cannot pass `role` or user IDs to bypass checks.
-3. **Overlap & Double-Booking Prevention:** Loan creation and approvals re-verify tool availability and inclusive date overlaps inside atomic Convex mutations, automatically declining conflicting pending requests upon approval.
-4. **Bidirectional HMAC-SHA256 Signatures & Replay Protection (`convex/lib/security.ts`):**
-   - Both directions compute `sha256=<hex>` over `${timestamp}.${canonicalPayload}` using Web Crypto / Node `crypto`.
-   - Verification uses constant-time byte comparison and rejects requests older/newer than **5 minutes (300 seconds)**.
+2. **Backend-Enforced RBAC (`convex/adapters/convex/auth.ts`, `convex/domain/policies.ts`):** Every query and mutation checks `ctx.auth.getUserIdentity()`, resolves the Convex `users` record, and enforces ownership/role guards (`assertCanUpdateTool`, `assertCanDeleteTool`, `assertCanDecideLoan`, `assertCanMarkReturned`, `assertAdmin`). The policies are pure functions and are unit-tested. Client code cannot pass `role` or user IDs to bypass checks.
+3. **Overlap & Double-Booking Prevention:** Loan creation and approvals check inclusive date overlaps inside a single serializable Convex mutation, so concurrent requests cannot both succeed. Approving a request automatically declines any pending request that overlaps its dates. An overdue loan that has not been returned keeps blocking the tool through today (see *Domain Rules*).
+4. **Bidirectional HMAC-SHA256 Signatures & Replay Protection (`convex/integrations/hmac.ts`, `convex/integrations/canonicalRequest.ts`):**
+   - Both directions compute `sha256=<hex>` over `${timestamp}.${canonicalPayload}` using Web Crypto (`crypto.subtle`) in Convex, Next.js and Node.
+   - Verification uses `crypto.subtle.verify`, which is constant-time by specification, and rejects timestamps older or newer than **5 minutes (300 seconds)**.
+   - The `GET` canonical request covers the path and the sorted query string, so `?today=` cannot be changed without invalidating the signature. Parameters are ordered by UTF-16 code units, not by locale, so every runtime produces the same string.
    - Exported n8n workflow JSONs contain **zero secrets** — everything resolves from environment variables.
 5. **Idempotent Write-Backs:** Every outbound notification and daily overdue reminder carries a deterministic `idempotencyKey` (`overdue-reminder:<loanId>:<YYYY-MM-DD>`). Convex indexes keys in `automationEvents` so retries never duplicate reminder records or timestamps.
-6. **Visible Failure Handling:** Convex retries transient webhook delivery errors (`3x` exponential backoff) and logs failed delivery states on the loan; n8n HTTP Request nodes retry `3x` and route unhandled errors to `LendLoop - Error Handler`.
+6. **Visible Failure Handling:** Convex retries only transient webhook failures (network errors, `429`, and `5xx`) with exponential backoff, and does not retry permanent `4xx` responses. Any failed or skipped delivery is written to the loan's audit trail. n8n HTTP Request nodes retry `3x` and route unhandled errors to `LendLoop - Error Handler`.
+
+---
+
+## Domain Rules
+
+- **Availability is derived, never stored.** A tool is *borrowed today* only when an approved loan has started on or before today (`startDate <= today`). A future reservation does not make the tool unavailable now, so a neighbor can still book non-overlapping dates. A `tools` document has no status field, so it can never disagree with its loans.
+- **Loan state machine (`convex/domain/loanRules.ts`):** `pending → approved | declined | cancelled`, `approved → returned | cancelled`. `declined`, `returned` and `cancelled` are terminal.
+- **Overdue loans still occupy the tool.** An approved loan past its end date, and not yet returned, blocks new requests through today.
+- **Removing a listing** cancels every open loan (pending or approved) and emits a `loan.cancelled` notification to each borrower. A tool a borrower currently has can only be removed by an admin, because the item must be recovered first. Removal never marks a loan `returned`, because that would falsify history.
+- **Time zones:** the server accepts a start date as early as UTC-12 "today", so neighbors in western time zones are never rejected. The UI computes its date picker from the browser's local date.
+
+## n8n Contract
+
+| Direction | Endpoint or event | Signed canonical payload |
+|---|---|---|
+| Convex → n8n | `POST` notification webhook, events `loan.requested`, `loan.approved`, `loan.declined`, `loan.returned`, `loan.cancelled` | Raw JSON body |
+| n8n → Convex | `GET /webhooks/n8n/overdue-loans` | `GET:/webhooks/n8n/overdue-loans` plus `?k=v` (sorted) when the query is present |
+| n8n → Convex | `POST /webhooks/n8n/automation-ack` | Raw JSON body |
+
+The shared golden tests in `tests/integrations/n8nWorkflowParity.test.ts` check that the n8n code nodes produce signatures the Convex verifier accepts.
+
+## Schema Migration (required before deploying this version)
+
+This version removes the `tools.status` field and two loan indexes (`by_status`, `by_tool`) in favor of `by_status_start`. Convex rejects documents that contain fields outside the schema, so an existing deployment must clean up first:
+
+1. Confirm the field exists: `npx convex data tools --limit 5`.
+2. Remove `status` from existing tool documents with a one-off internal mutation (`ctx.db.patch(id, { status: undefined })`), or by re-creating the data.
+3. Deploy with `npx convex deploy`. The new index `loans.by_status_start` is built automatically.
+
+A fresh dev deployment (`npx convex dev`) needs none of these steps.
 
 ---
 

@@ -1,13 +1,13 @@
 import { v } from "convex/values";
 import { internalMutation, mutation, query } from "./_generated/server";
 import { UnauthorizedError } from "./domain/errors";
-import { userRoleValidator } from "./domain/validators";
-import { requireSignedInUser } from "./lib/auth";
-import { derivePublicDisplayName } from "./lib/text";
+import { requireSignedInUser } from "./adapters/convex/auth";
 import {
   createUserCommandService,
   createUserQueryService,
-} from "./repositories/convexRepositories";
+} from "./adapters/convex/composition";
+import { derivePublicDisplayName } from "./domain/identity";
+import { userRoleValidator } from "./validators";
 
 export const syncCurrentUser = mutation({
   args: {},
@@ -16,17 +16,10 @@ export const syncCurrentUser = mutation({
     if (!identity) {
       throw new UnauthorizedError("Unauthorized: Authentication required.");
     }
-
-    const displayName = derivePublicDisplayName({
-      name: identity.name,
-      givenName: identity.givenName,
-      nickname: identity.nickname,
-    });
-
     return await createUserCommandService(ctx).syncCurrentUser({
       clerkId: identity.subject,
-      displayName,
-      email: identity.email?.trim(),
+      displayName: derivePublicDisplayName(identity),
+      email: identity.email?.trim() || undefined,
     });
   },
 });
@@ -38,7 +31,6 @@ export const getCurrentUser = query({
     if (!identity) {
       return null;
     }
-
     return await createUserQueryService(ctx).getCurrentProfile(identity.subject);
   },
 });
@@ -66,6 +58,7 @@ export const setTrustedLender = mutation({
   },
 });
 
+/** Operator-only (`npx convex run users:setRoleInternal`). Not callable from clients. */
 export const setRoleInternal = internalMutation({
   args: {
     email: v.string(),

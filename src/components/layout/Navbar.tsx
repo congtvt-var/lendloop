@@ -8,6 +8,13 @@ import { PRIMARY_BUTTON_CLASS } from "@/components/ui/formStyles";
 import { TrustedLenderBadge } from "@/components/ui/StatusBadges";
 import type { DashboardTab } from "@/types/lendloop";
 
+/** Shared with the dashboard panel so each tab is programmatically tied to its content. */
+export const DASHBOARD_PANEL_ID = "dashboard-panel";
+
+export function tabElementId(tab: DashboardTab): string {
+  return `dashboard-tab-${tab}`;
+}
+
 export function Navbar({
   isAdmin,
   isTrustedLender,
@@ -112,9 +119,11 @@ export function Navbar({
               ref={(el) => {
                 tabRefs.current[index] = el;
               }}
+              id={tabElementId(tab.id)}
               type="button"
               role="tab"
               aria-selected={active}
+              aria-controls={DASHBOARD_PANEL_ID}
               tabIndex={active ? 0 : -1}
               onKeyDown={(e) => handleTabKeyDown(e, index)}
               onClick={() => onSelectTab(tab.id)}

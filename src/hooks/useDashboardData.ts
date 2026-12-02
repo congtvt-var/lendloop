@@ -53,22 +53,19 @@ export function useDashboardData(selectedCategory: ToolCategory | "all") {
   const pendingIncomingCount =
     incomingRequests?.filter((r) => r.status === "pending").length ?? 0;
 
-  async function handleDeleteTool(toolId: string) {
+  async function handleDeleteTool(toolId: Id<"tools">) {
     setActionError(null);
     try {
-      await removeTool({ toolId: toolId as Id<"tools"> });
+      await removeTool({ toolId });
     } catch (err) {
       setActionError(formatUserError(err, "Could not delete listing."));
     }
   }
 
-  async function handleToggleTrusted(userId: string, isTrusted: boolean) {
+  async function handleToggleTrusted(userId: Id<"users">, isTrusted: boolean) {
     setActionError(null);
     try {
-      await setTrustedLender({
-        userId: userId as Id<"users">,
-        isTrusted,
-      });
+      await setTrustedLender({ userId, isTrusted });
     } catch (err) {
       setActionError(formatUserError(err, "Could not update lender status."));
     }

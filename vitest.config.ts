@@ -8,14 +8,17 @@ export default defineConfig({
     coverage: {
       provider: "v8",
       reporter: ["text", "html"],
+      // Pure logic and adapters are covered at 100%. Convex entrypoints (`convex/*.ts`)
+      // only wire these modules together, and the React UI is covered by rendering tests.
       include: [
         "convex/domain/**/*.ts",
-        "convex/lib/**/*.ts",
-        "convex/services/**/*.ts",
-        "convex/repositories/**/*.ts",
+        "convex/application/**/*.ts",
+        "convex/integrations/**/*.ts",
+        "convex/adapters/**/*.ts",
+        "convex/validators.ts",
         "src/lib/**/*.ts",
       ],
-      exclude: ["convex/services/repositories.ts"],
+      exclude: ["convex/domain/ids.ts"],
       thresholds: {
         lines: 100,
         functions: 100,

@@ -1,11 +1,12 @@
 "use client";
 
 import { useState } from "react";
+import type { Id } from "@convex/_generated/dataModel";
 import type { ToolCategory } from "@convex/domain/types";
 import { useDashboardData } from "@/hooks/useDashboardData";
 import type { DashboardTab, EditableTool } from "@/types/lendloop";
 import { AdminPanelTab } from "./admin/AdminPanelTab";
-import { Navbar } from "./layout/Navbar";
+import { DASHBOARD_PANEL_ID, Navbar, tabElementId } from "./layout/Navbar";
 import { BorrowModal } from "./loans/BorrowModal";
 import { LoansListTab } from "./loans/LoansListTab";
 import { BrowseToolsTab } from "./tools/BrowseToolsTab";
@@ -22,7 +23,7 @@ export function Dashboard() {
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [editingTool, setEditingTool] = useState<EditableTool | null>(null);
   const [borrowingTool, setBorrowingTool] = useState<{
-    _id: string;
+    _id: Id<"tools">;
     name: string;
   } | null>(null);
 
@@ -77,7 +78,13 @@ export function Dashboard() {
             Syncing your neighbor profile...
           </div>
         ) : (
-          <>
+          <div
+            id={DASHBOARD_PANEL_ID}
+            role="tabpanel"
+            aria-labelledby={tabElementId(activeTab)}
+            tabIndex={0}
+            className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pine rounded-xl"
+          >
             {activeTab === "browse" && (
               <BrowseToolsTab
                 tools={browseTools}
@@ -125,7 +132,7 @@ export function Dashboard() {
                 onDeleteTool={handleDeleteTool}
               />
             )}
-          </>
+          </div>
         )}
       </main>
 

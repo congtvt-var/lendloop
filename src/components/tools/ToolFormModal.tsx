@@ -3,12 +3,13 @@
 import { useId, useState, type FormEvent } from "react";
 import { useMutation } from "convex/react";
 import { api } from "@convex/_generated/api";
-import type { Id } from "@convex/_generated/dataModel";
 import {
   TOOL_CATEGORIES,
   TOOL_CATEGORY_LABELS,
   TOOL_CONDITIONS,
   TOOL_CONDITION_LABELS,
+  TOOL_DESCRIPTION_LIMITS,
+  TOOL_NAME_LIMITS,
   type ToolCategory,
   type ToolCondition,
 } from "@convex/domain/types";
@@ -56,7 +57,7 @@ export function ToolFormModal({
     try {
       if (initialTool) {
         await updateTool({
-          toolId: initialTool._id as Id<"tools">,
+          toolId: initialTool._id,
           name,
           category,
           condition,
@@ -95,7 +96,7 @@ export function ToolFormModal({
               Tool name
             </label>
             <span className="text-[11px] tabular-nums text-stone-500">
-              {name.length}/80
+              {name.length}/{TOOL_NAME_LIMITS.max}
             </span>
           </div>
           <input
@@ -103,8 +104,8 @@ export function ToolFormModal({
             type="text"
             required
             autoFocus
-            minLength={2}
-            maxLength={80}
+            minLength={TOOL_NAME_LIMITS.min}
+            maxLength={TOOL_NAME_LIMITS.max}
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="e.g. DeWalt 20V Cordless Drill"
@@ -165,14 +166,14 @@ export function ToolFormModal({
               Short description
             </label>
             <span className="text-[11px] tabular-nums text-stone-500">
-              {description.length}/400
+              {description.length}/{TOOL_DESCRIPTION_LIMITS.max}
             </span>
           </div>
           <textarea
             id={descriptionId}
             required
-            minLength={5}
-            maxLength={400}
+            minLength={TOOL_DESCRIPTION_LIMITS.min}
+            maxLength={TOOL_DESCRIPTION_LIMITS.max}
             rows={3}
             value={description}
             onChange={(e) => setDescription(e.target.value)}

@@ -1,3 +1,15 @@
+import type {
+  AutomationEventId,
+  LoanId,
+  ToolId,
+  UserId,
+} from "./ids";
+
+/*
+ * Pure domain vocabulary. This module has no runtime dependency on Convex, so
+ * the same constants drive the server, the service layer and the React UI.
+ */
+
 export const TOOL_CATEGORIES = [
   "power_tools",
   "garden",
@@ -7,7 +19,6 @@ export const TOOL_CATEGORIES = [
   "automotive",
   "other",
 ] as const;
-
 export type ToolCategory = (typeof TOOL_CATEGORIES)[number];
 
 export const TOOL_CATEGORY_LABELS: Record<ToolCategory, string> = {
@@ -30,27 +41,43 @@ export const TOOL_CONDITION_LABELS: Record<ToolCondition, string> = {
   fair: "Fair",
 };
 
-export const TOOL_STATUSES = ["available", "borrowed"] as const;
-export type ToolAvailabilityStatus = (typeof TOOL_STATUSES)[number];
+/** Derived per day from loans. It is never stored on the tool document. */
+export const TOOL_AVAILABILITY = ["available", "borrowed"] as const;
+export type ToolAvailability = (typeof TOOL_AVAILABILITY)[number];
 
 export const LOAN_STATUSES = [
   "pending",
   "approved",
   "declined",
   "returned",
+  "cancelled",
 ] as const;
 export type LoanStatus = (typeof LOAN_STATUSES)[number];
 
 export const USER_ROLES = ["user", "admin"] as const;
 export type UserRole = (typeof USER_ROLES)[number];
 
+export const LOAN_EVENT_TYPES = [
+  "loan.requested",
+  "loan.approved",
+  "loan.declined",
+  "loan.returned",
+  "loan.cancelled",
+] as const;
+export type LoanEventType = (typeof LOAN_EVENT_TYPES)[number];
+
+/** Single source for field limits, shared by server validation and UI inputs. */
+export const TOOL_NAME_LIMITS = { min: 2, max: 80 } as const;
+export const TOOL_DESCRIPTION_LIMITS = { min: 5, max: 400 } as const;
+export const BORROW_NOTE_LIMITS = { min: 1, max: 280 } as const;
+
 export interface ActorIdentity {
-  userId: string;
+  userId: UserId;
   role: UserRole;
 }
 
 export interface UserEntity {
-  _id: string;
+  _id: UserId;
   clerkId: string;
   displayName: string;
   email?: string;
@@ -61,22 +88,22 @@ export interface UserEntity {
 }
 
 export interface ToolEntity {
-  _id: string;
+  _id: ToolId;
   name: string;
   category: ToolCategory;
   condition: ToolCondition;
   description: string;
-  ownerId: string;
+  ownerId: UserId;
   createdAt: number;
   updatedAt: number;
 }
 
 export interface LoanEntity {
-  _id: string;
-  toolId: string;
+  _id: LoanId;
+  toolId: ToolId;
   toolNameSnapshot: string;
-  lenderId: string;
-  borrowerId: string;
+  lenderId: UserId;
+  borrowerId: UserId;
   startDate: string;
   endDate: string;
   note?: string;
@@ -88,29 +115,11 @@ export interface LoanEntity {
   updatedAt: number;
 }
 
-export const AUTOMATION_EVENT_KINDS = {
-  OVERDUE_REMINDER_SENT: "overdue.reminder.sent",
-} as const;
-
-export function isReminderAutomationEvent(eventType: string): boolean {
-  return eventType === AUTOMATION_EVENT_KINDS.OVERDUE_REMINDER_SENT;
-}
-
 export interface AutomationEventEntity {
-  _id: string;
+  _id: AutomationEventId;
   idempotencyKey: string;
-  loanId: string;
+  loanId: LoanId;
   eventType: string;
   summary: string;
   createdAt: number;
 }
-
-/**
- * Explicit loan state transition table supporting Open/Closed validation.
- */
-export const ALLOWED_LOAN_TRANSITIONS: Record<LoanStatus, readonly LoanStatus[]> = {
-  pending: ["approved", "declined"],
-  approved: ["returned"],
-  declined: [],
-  returned: [],
-};

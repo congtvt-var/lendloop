@@ -3,8 +3,7 @@
 import { useState } from "react";
 import { useMutation } from "convex/react";
 import { api } from "@convex/_generated/api";
-import type { Id } from "@convex/_generated/dataModel";
-import { getLocalTodayIsoDate } from "@convex/lib/dates";
+import { getLocalTodayIsoDate } from "@convex/domain/dates";
 import {
   LoanStatusBadge,
   TrustedLenderBadge,
@@ -13,7 +12,7 @@ import { formatUserError } from "@/lib/formatError";
 import {
   formatLoanDurationLabel,
   formatRelativeActivityTime,
-} from "@/lib/uiHelpers";
+} from "@/lib/format";
 import type { EnrichedLoan } from "@/types/lendloop";
 import { Bell, Calendar, Check, RotateCcw, X } from "lucide-react";
 
@@ -41,9 +40,9 @@ export function LoanCard({
     setError(null);
     try {
       if (action === "returned") {
-        await markReturned({ loanId: loan._id as Id<"loans"> });
+        await markReturned({ loanId: loan._id });
       } else {
-        await decideRequest({ loanId: loan._id as Id<"loans">, decision: action });
+        await decideRequest({ loanId: loan._id, decision: action });
       }
     } catch (err) {
       setError(formatUserError(err, "Action failed."));

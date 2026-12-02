@@ -5,7 +5,7 @@ import {
   type ToolCategory,
   type ToolCondition,
 } from "@convex/domain/types";
-import { getCategoryIcon } from "@/lib/uiHelpers";
+import { getCategoryIcon } from "@/lib/categoryIcons";
 import { ShieldCheck } from "lucide-react";
 
 export function CategoryBadge({ category }: { category: ToolCategory }) {
@@ -58,6 +58,7 @@ const LOAN_STATUS_STYLES: Record<LoanStatus, string> = {
   approved: "bg-emerald-50 text-emerald-900 ring-emerald-700/25",
   declined: "bg-rose-50 text-rose-900 ring-rose-700/25",
   returned: "bg-stone-100 text-stone-800 ring-stone-300",
+  cancelled: "bg-stone-50 text-stone-600 ring-stone-300",
 };
 
 export function LoanStatusBadge({

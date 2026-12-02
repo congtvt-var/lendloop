@@ -1,7 +1,9 @@
 "use client";
 
 import { useState } from "react";
+import type { Id } from "@convex/_generated/dataModel";
 import { LoanCard } from "@/components/loans/LoanCard";
+import { InlineConfirm } from "@/components/ui/InlineConfirm";
 import { TrustedLenderBadge } from "@/components/ui/StatusBadges";
 import type {
   AdminUserItem,
@@ -20,13 +22,13 @@ export function AdminPanelTab({
   users: AdminUserItem[] | undefined;
   tools: AuthenticatedToolItem[] | undefined;
   loans: EnrichedLoan[] | undefined;
-  onToggleTrusted: (userId: string, isTrusted: boolean) => void;
-  onDeleteTool: (toolId: string) => Promise<void>;
+  onToggleTrusted: (userId: Id<"users">, isTrusted: boolean) => void;
+  onDeleteTool: (toolId: Id<"tools">) => Promise<void>;
 }) {
-  const [confirmingToolId, setConfirmingToolId] = useState<string | null>(null);
-  const [deletingToolId, setDeletingToolId] = useState<string | null>(null);
+  const [confirmingToolId, setConfirmingToolId] = useState<Id<"tools"> | null>(null);
+  const [deletingToolId, setDeletingToolId] = useState<Id<"tools"> | null>(null);
 
-  async function handleConfirmDelete(toolId: string) {
+  async function confirmDelete(toolId: Id<"tools">) {
     setDeletingToolId(toolId);
     try {
       await onDeleteTool(toolId);
@@ -39,30 +41,24 @@ export function AdminPanelTab({
   return (
     <section className="space-y-8">
       <div>
-        <h2 className="mb-3 text-lg font-semibold text-ink">
-          Neighbors &amp; Trusted Lender status
-        </h2>
+        <h2 className="mb-3 text-lg font-semibold text-ink">Neighbors &amp; Trusted Lender status</h2>
         <div className="overflow-x-auto rounded-xl border border-stone-200 bg-surface shadow-sm">
           <table className="min-w-full divide-y divide-stone-200 text-sm">
             <thead className="bg-surface-muted text-left text-xs font-semibold text-ink-muted">
               <tr>
-                <th className="px-4 py-3">Neighbor</th>
-                <th className="px-4 py-3">Role</th>
-                <th className="px-4 py-3">Trust badge</th>
-                <th className="px-4 py-3 text-right">Action</th>
+                <th scope="col" className="px-4 py-3">Neighbor</th>
+                <th scope="col" className="px-4 py-3">Role</th>
+                <th scope="col" className="px-4 py-3">Trust badge</th>
+                <th scope="col" className="px-4 py-3 text-right">Action</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-stone-100">
-              {(users ?? []).map((u) => (
-                <tr key={u._id} className="hover:bg-stone-50/70">
-                  <td className="px-4 py-3 font-medium text-ink">
-                    {u.displayName}
-                  </td>
-                  <td className="px-4 py-3 capitalize text-ink-muted">
-                    {u.role}
-                  </td>
+              {(users ?? []).map((user) => (
+                <tr key={user._id} className="hover:bg-stone-50/70">
+                  <td className="px-4 py-3 font-medium text-ink">{user.displayName}</td>
+                  <td className="px-4 py-3 capitalize text-ink-muted">{user.role}</td>
                   <td className="px-4 py-3">
-                    {u.isTrustedLender ? (
+                    {user.isTrustedLender ? (
                       <TrustedLenderBadge />
                     ) : (
                       <span className="text-xs text-stone-500">Standard</span>
@@ -71,16 +67,11 @@ export function AdminPanelTab({
                   <td className="px-4 py-3 text-right">
                     <button
                       type="button"
-                      onClick={() => onToggleTrusted(u._id, !u.isTrustedLender)}
+                      onClick={() => onToggleTrusted(user._id, !user.isTrustedLender)}
                       className="inline-flex items-center gap-1.5 rounded-lg border border-stone-300 bg-surface px-2.5 py-1 text-xs font-medium text-stone-700 transition hover:bg-stone-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pine cursor-pointer"
                     >
-                      <ShieldCheck
-                        className="h-3.5 w-3.5 text-pine"
-                        aria-hidden="true"
-                      />
-                      {u.isTrustedLender
-                        ? "Remove trusted"
-                        : "Mark Trusted Lender"}
+                      <ShieldCheck className="h-3.5 w-3.5 text-pine" aria-hidden="true" />
+                      {user.isTrustedLender ? "Remove trusted" : "Mark Trusted Lender"}
                     </button>
                   </td>
                 </tr>
@@ -95,62 +86,45 @@ export function AdminPanelTab({
           Manage all listings ({tools?.length ?? 0})
         </h2>
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-          {(tools ?? []).map((tool) => {
-            const isConfirming = confirmingToolId === tool._id;
-            const isDeleting = deletingToolId === tool._id;
-            return (
-              <div
-                key={tool._id}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-stone-200 bg-surface px-4 py-3 shadow-sm"
-              >
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-semibold text-ink">
-                    {tool.name}
-                  </p>
-                  <p className="text-xs text-ink-muted">
-                    Owner: {tool.ownerDisplayName} • {tool.status}
-                  </p>
-                </div>
-
-                {isConfirming ? (
-                  <div className="flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      disabled={isDeleting}
-                      onClick={() => setConfirmingToolId(null)}
-                      className="rounded-md border border-stone-300 bg-surface px-2.5 py-1 text-xs font-medium text-stone-700 hover:bg-stone-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pine disabled:opacity-50 cursor-pointer"
-                    >
-                      Cancel
-                    </button>
-                    <button
-                      type="button"
-                      disabled={isDeleting}
-                      onClick={() => handleConfirmDelete(tool._id)}
-                      className="rounded-md bg-rose-700 px-2.5 py-1 text-xs font-medium text-white hover:bg-rose-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-700 disabled:opacity-50 cursor-pointer"
-                    >
-                      {isDeleting ? "Removing..." : "Confirm remove"}
-                    </button>
-                  </div>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => setConfirmingToolId(tool._id)}
-                    className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-surface px-2.5 py-1 text-xs font-medium text-rose-800 transition hover:bg-rose-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-700 cursor-pointer"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                    Remove
-                  </button>
-                )}
+          {(tools ?? []).map((tool) => (
+            <div
+              key={tool._id}
+              className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-stone-200 bg-surface px-4 py-3 shadow-sm"
+            >
+              <div className="min-w-0">
+                <p className="truncate text-sm font-semibold text-ink">{tool.name}</p>
+                <p className="text-xs text-ink-muted">
+                  Owner: {tool.ownerDisplayName} • {tool.status}
+                </p>
               </div>
-            );
-          })}
+
+              {confirmingToolId === tool._id ? (
+                <InlineConfirm
+                  question={`Remove “${tool.name}”?`}
+                  cancelLabel="Cancel"
+                  confirmLabel="Confirm remove"
+                  pendingLabel="Removing..."
+                  busy={deletingToolId === tool._id}
+                  onCancel={() => setConfirmingToolId(null)}
+                  onConfirm={() => confirmDelete(tool._id)}
+                />
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setConfirmingToolId(tool._id)}
+                  className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-surface px-2.5 py-1 text-xs font-medium text-rose-800 transition hover:bg-rose-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-700 cursor-pointer"
+                >
+                  <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  Remove
+                </button>
+              )}
+            </div>
+          ))}
         </div>
       </div>
 
       <div>
-        <h2 className="mb-3 text-lg font-semibold text-ink">
-          All loans ({loans?.length ?? 0})
-        </h2>
+        <h2 className="mb-3 text-lg font-semibold text-ink">All loans ({loans?.length ?? 0})</h2>
         {!loans || loans.length === 0 ? (
           <div className="rounded-xl border border-dashed border-stone-300 bg-surface p-8 text-center text-sm text-ink-muted">
             No loans recorded.

@@ -4,7 +4,8 @@ import { useId, useState, type FormEvent } from "react";
 import { useMutation } from "convex/react";
 import { api } from "@convex/_generated/api";
 import type { Id } from "@convex/_generated/dataModel";
-import { getLocalTodayIsoDate } from "@convex/lib/dates";
+import { getLocalTodayIsoDate } from "@convex/domain/dates";
+import { BORROW_NOTE_LIMITS } from "@convex/domain/types";
 import { ModalShell } from "@/components/ui/ModalShell";
 import {
   INPUT_CLASS,
@@ -12,7 +13,7 @@ import {
   SECONDARY_BUTTON_CLASS,
 } from "@/components/ui/formStyles";
 import { formatUserError } from "@/lib/formatError";
-import { formatLoanDurationLabel } from "@/lib/uiHelpers";
+import { formatLoanDurationLabel } from "@/lib/format";
 import { CalendarDays } from "lucide-react";
 
 export function BorrowModal({
@@ -20,7 +21,7 @@ export function BorrowModal({
   toolName,
   onClose,
 }: {
-  toolId: string;
+  toolId: Id<"tools">;
   toolName: string;
   onClose: () => void;
 }) {
@@ -45,7 +46,7 @@ export function BorrowModal({
     setError(null);
     try {
       await requestBorrow({
-        toolId: toolId as Id<"tools">,
+        toolId,
         startDate,
         endDate,
         note: note.trim() || undefined,
@@ -127,13 +128,13 @@ export function BorrowModal({
               Note to neighbor (optional)
             </label>
             <span className="text-[11px] tabular-nums text-stone-500">
-              {note.length}/280
+              {note.length}/{BORROW_NOTE_LIMITS.max}
             </span>
           </div>
           <textarea
             id={noteId}
             rows={2}
-            maxLength={280}
+            maxLength={BORROW_NOTE_LIMITS.max}
             value={note}
             onChange={(e) => setNote(e.target.value)}
             placeholder="Picking up Saturday morning and returning Sunday evening."

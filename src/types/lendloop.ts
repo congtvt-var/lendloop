@@ -1,4 +1,5 @@
 import type { FunctionReturnType } from "convex/server";
+import type { Id } from "@convex/_generated/dataModel";
 import type { api } from "@convex/_generated/api";
 import type { ToolCategory, ToolCondition } from "@convex/domain/types";
 
@@ -23,7 +24,7 @@ export type AdminUserItem = FunctionReturnType<
 >[number];
 
 export interface EditableTool {
-  _id: string;
+  _id: Id<"tools">;
   name: string;
   category: ToolCategory;
   condition: ToolCondition;
