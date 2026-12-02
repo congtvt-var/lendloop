@@ -85,42 +85,48 @@ export function AdminPanelTab({
         <h2 className="mb-3 text-lg font-semibold text-ink">
           Manage all listings ({tools?.length ?? 0})
         </h2>
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-          {(tools ?? []).map((tool) => (
-            <div
-              key={tool._id}
-              className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-stone-200 bg-surface px-4 py-3 shadow-sm"
-            >
-              <div className="min-w-0">
-                <p className="truncate text-sm font-semibold text-ink">{tool.name}</p>
-                <p className="text-xs text-ink-muted">
-                  Owner: {tool.ownerDisplayName} • {tool.status}
-                </p>
-              </div>
+        {!tools || tools.length === 0 ? (
+          <div className="rounded-xl border border-dashed border-stone-300 bg-surface p-8 text-center text-sm text-ink-muted">
+            No tools listed yet.
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+            {tools.map((tool) => (
+              <div
+                key={tool._id}
+                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-stone-200 bg-surface px-4 py-3 shadow-sm"
+              >
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-semibold text-ink">{tool.name}</p>
+                  <p className="text-xs text-ink-muted">
+                    Owner: {tool.ownerDisplayName} • {tool.status}
+                  </p>
+                </div>
 
-              {confirmingToolId === tool._id ? (
-                <InlineConfirm
-                  question={`Remove “${tool.name}”?`}
-                  cancelLabel="Cancel"
-                  confirmLabel="Confirm remove"
-                  pendingLabel="Removing..."
-                  busy={deletingToolId === tool._id}
-                  onCancel={() => setConfirmingToolId(null)}
-                  onConfirm={() => confirmDelete(tool._id)}
-                />
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => setConfirmingToolId(tool._id)}
-                  className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-surface px-2.5 py-1 text-xs font-medium text-rose-800 transition hover:bg-rose-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-700 cursor-pointer"
-                >
-                  <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                  Remove
-                </button>
-              )}
-            </div>
-          ))}
-        </div>
+                {confirmingToolId === tool._id ? (
+                  <InlineConfirm
+                    question={`Remove “${tool.name}”?`}
+                    cancelLabel="Cancel"
+                    confirmLabel="Confirm remove"
+                    pendingLabel="Removing..."
+                    busy={deletingToolId === tool._id}
+                    onCancel={() => setConfirmingToolId(null)}
+                    onConfirm={() => confirmDelete(tool._id)}
+                  />
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setConfirmingToolId(tool._id)}
+                    className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-surface px-2.5 py-1 text-xs font-medium text-rose-800 transition hover:bg-rose-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-700 cursor-pointer"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    Remove
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
       </div>
 
       <div>

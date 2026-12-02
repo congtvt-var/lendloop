@@ -19,6 +19,11 @@ export function getTodayIsoDate(nowMs: number = Date.now()): IsoDate {
   return new Date(nowMs).toISOString().slice(0, 10);
 }
 
+/** Lower bound for "today" across all inhabited timezones (`UTC-12`). */
+export function getMinLocalTodayIsoDate(nowMs: number = Date.now()): IsoDate {
+  return getTodayIsoDate(nowMs - MAX_BEHIND_UTC_MS);
+}
+
 /** Upper bound for "today" across all inhabited timezones (`UTC+14`). */
 export function getMaxLocalTodayIsoDate(nowMs: number = Date.now()): IsoDate {
   return getTodayIsoDate(nowMs + MAX_AHEAD_UTC_MS);

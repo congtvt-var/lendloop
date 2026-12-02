@@ -228,7 +228,8 @@ describe("LoanCommandService", () => {
   });
 
   it("supports cancelling pending and unstarted approved loans while blocking active in-hand cancellations", async () => {
-    const { service, loans, scheduler, drillId, alice, bob, carol, dan } = await setup();
+    const { service, loans, scheduler, drillId, alice, bob, carol, dan, setClock } =
+      await setup();
 
     await expect(
       service.cancelLoan(bob, testId("loans", "missing")),
@@ -246,23 +247,27 @@ describe("LoanCommandService", () => {
     await service.cancelLoan(bob, pendingId);
     expect((await loans.findById(pendingId))?.status).toBe("cancelled");
 
-    // Lender cancels an unstarted future approved booking -> loan.cancelled sent to borrower
+    // Lender cancels an unstarted future approved booking even when UTC has rolled into startDate
+    // (e.g. Dec 1 20:00 in UTC-8 = Dec 2 04:00 UTC) so western-timezone UI never deadlocks
     const futureApprovedId = await service.requestBorrow(dan, {
       toolId: drillId,
-      startDate: "2026-12-20",
-      endDate: "2026-12-22",
+      startDate: "2026-12-02",
+      endDate: "2026-12-04",
     });
     await service.decideRequest(alice, futureApprovedId, "approved");
+    setClock(Date.parse("2026-12-02T04:00:00.000Z"));
     await service.cancelLoan(alice, futureApprovedId);
     expect((await loans.findById(futureApprovedId))?.status).toBe("cancelled");
 
-    // Once a loan has started (`isLoanInHand`), it cannot be cancelled — must mark returned
+    // Once a loan has started across all timezones, it cannot be cancelled — must mark returned
+    setClock(fixedNow);
     const activeLoanId = await service.requestBorrow(carol, {
       toolId: drillId,
       startDate: "2026-12-01",
       endDate: "2026-12-03",
     });
     await service.decideRequest(alice, activeLoanId, "approved");
+    setClock(Date.parse("2026-12-01T14:00:00.000Z")); // minLocalToday = 2026-12-01
     await expect(service.cancelLoan(carol, activeLoanId)).rejects.toThrow(
       ConflictError,
     );

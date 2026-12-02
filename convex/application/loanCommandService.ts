@@ -1,5 +1,6 @@
 import {
   getMaxLocalTodayIsoDate,
+  getMinLocalTodayIsoDate,
   getTodayIsoDate,
   validateBorrowDateRange,
 } from "../domain/dates";
@@ -131,7 +132,7 @@ export class LoanCommandService {
     assertLoanTransition(loan.status, "cancelled");
 
     const now = this.clock();
-    if (isLoanInHand(loan, getTodayIsoDate(now))) {
+    if (isLoanInHand(loan, getMinLocalTodayIsoDate(now))) {
       throw new ConflictError(
         "This loan has already started; mark it returned once the tool comes back.",
       );
