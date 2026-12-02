@@ -83,13 +83,19 @@ export function Navbar({
 
   return (
     <header className="sticky top-0 z-30 border-b border-stone-200 bg-surface/95 backdrop-blur-sm">
-      <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3.5 sm:px-6">
-        <BrandLogo hideTaglineOnMobile />
+      <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3.5 sm:px-6">
+        <div className="min-w-0 shrink-0">
+          <BrandLogo hideTaglineOnMobile />
+        </div>
 
-        <div className="flex items-center gap-2.5 sm:gap-3">
-          {isTrustedLender && <TrustedLenderBadge />}
+        <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+          {isTrustedLender && (
+            <div className="hidden md:block">
+              <TrustedLenderBadge />
+            </div>
+          )}
           {isAdmin && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-ink px-2.5 py-0.5 text-xs font-semibold text-white">
+            <span className="hidden items-center gap-1 rounded-full bg-ink px-2.5 py-0.5 text-xs font-semibold text-white md:inline-flex">
               <Shield className="h-3 w-3" aria-hidden="true" />
               Admin
             </span>
@@ -97,7 +103,7 @@ export function Navbar({
           <button
             type="button"
             onClick={onClickListTool}
-            className={`inline-flex items-center gap-1.5 ${PRIMARY_BUTTON_CLASS}`}
+            className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap ${PRIMARY_BUTTON_CLASS}`}
           >
             <Plus className="h-4 w-4" aria-hidden="true" />
             <span>List a tool</span>

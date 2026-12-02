@@ -46,10 +46,10 @@ export function AdminPanelTab({
           <table className="min-w-full divide-y divide-stone-200 text-sm">
             <thead className="bg-surface-muted text-left text-xs font-semibold text-ink-muted">
               <tr>
-                <th scope="col" className="px-4 py-3">Neighbor</th>
-                <th scope="col" className="px-4 py-3">Role</th>
-                <th scope="col" className="px-4 py-3">Trust badge</th>
-                <th scope="col" className="px-4 py-3 text-right">Action</th>
+                <th scope="col" className="whitespace-nowrap px-4 py-3">Neighbor</th>
+                <th scope="col" className="whitespace-nowrap px-4 py-3">Role</th>
+                <th scope="col" className="whitespace-nowrap px-4 py-3">Trust badge</th>
+                <th scope="col" className="whitespace-nowrap px-4 py-3 text-right">Action</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-stone-100">

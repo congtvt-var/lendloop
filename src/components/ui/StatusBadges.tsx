@@ -33,7 +33,7 @@ export function AvailabilityBadge({
 }) {
   if (status === "available") {
     return (
-      <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-900 ring-1 ring-inset ring-emerald-700/20">
+      <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-900 ring-1 ring-inset ring-emerald-700/20">
         <span
           className="h-1.5 w-1.5 rounded-full bg-emerald-700"
           aria-hidden="true"
@@ -43,7 +43,7 @@ export function AvailabilityBadge({
     );
   }
   return (
-    <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-900 ring-1 ring-inset ring-amber-700/25">
+    <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-900 ring-1 ring-inset ring-amber-700/25">
       <span
         className="h-1.5 w-1.5 rounded-full bg-amber-600"
         aria-hidden="true"
