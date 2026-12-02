@@ -55,7 +55,12 @@ const TEMPLATES: Record<LoanEventType, NotificationTemplate> = {
   "loan.cancelled": {
     recipientRole: "borrower",
     message: (ctx) =>
-      `"${ctx.toolName}" is no longer listed, so your request (${ctx.startDate} to ${ctx.endDate}) was cancelled.`,
+      `Your request for "${ctx.toolName}" (${ctx.startDate} to ${ctx.endDate}) was cancelled.`,
+  },
+  "loan.withdrawn": {
+    recipientRole: "lender",
+    message: (ctx) =>
+      `${ctx.borrowerDisplayName} cancelled their booking for "${ctx.toolName}" (${ctx.startDate} to ${ctx.endDate}).`,
   },
 };
 

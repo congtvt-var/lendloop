@@ -16,7 +16,7 @@ import {
 import type { EnrichedLoan } from "@/types/lendloop";
 import { Bell, Calendar, Check, RotateCcw, X } from "lucide-react";
 
-type PendingLoanAction = "approved" | "declined" | "returned";
+type PendingLoanAction = "approved" | "declined" | "returned" | "cancelled";
 
 export function LoanCard({
   loan,
@@ -26,6 +26,7 @@ export function LoanCard({
   perspective: "borrower" | "lender" | "admin";
 }) {
   const decideRequest = useMutation(api.loans.decideRequest);
+  const cancelRequest = useMutation(api.loans.cancelRequest);
   const markReturned = useMutation(api.loans.markReturned);
   const [pendingAction, setPendingAction] =
     useState<PendingLoanAction | null>(null);
@@ -33,6 +34,7 @@ export function LoanCard({
 
   const todayIso = getLocalTodayIsoDate();
   const isOverdue = loan.status === "approved" && loan.endDate < todayIso;
+  const isFutureBooking = loan.status === "approved" && loan.startDate > todayIso;
   const durationLabel = formatLoanDurationLabel(loan.startDate, loan.endDate);
 
   async function runLoanAction(action: PendingLoanAction) {
@@ -41,6 +43,8 @@ export function LoanCard({
     try {
       if (action === "returned") {
         await markReturned({ loanId: loan._id });
+      } else if (action === "cancelled") {
+        await cancelRequest({ loanId: loan._id });
       } else {
         await decideRequest({ loanId: loan._id, decision: action });
       }
@@ -126,6 +130,24 @@ export function LoanCard({
         </div>
 
         <div className="flex shrink-0 flex-wrap items-center gap-2">
+          {perspective === "borrower" &&
+            (loan.status === "pending" || isFutureBooking) && (
+              <button
+                type="button"
+                disabled={isBusy}
+                aria-busy={pendingAction === "cancelled"}
+                onClick={() => runLoanAction("cancelled")}
+                className="inline-flex items-center gap-1 rounded-lg border border-stone-300 bg-surface px-3 py-1.5 text-xs font-medium text-stone-700 transition hover:bg-stone-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pine disabled:opacity-50 cursor-pointer"
+              >
+                <X className="h-3.5 w-3.5" aria-hidden="true" />
+                {pendingAction === "cancelled"
+                  ? "Cancelling..."
+                  : loan.status === "pending"
+                    ? "Withdraw"
+                    : "Cancel booking"}
+              </button>
+            )}
+
           {perspective === "lender" && loan.status === "pending" && (
             <>
               <button
@@ -152,7 +174,21 @@ export function LoanCard({
           )}
 
           {(perspective === "lender" || perspective === "admin") &&
-            loan.status === "approved" && (
+            loan.status === "approved" &&
+            (isFutureBooking ? (
+              <button
+                type="button"
+                disabled={isBusy}
+                aria-busy={pendingAction === "cancelled"}
+                onClick={() => runLoanAction("cancelled")}
+                className="inline-flex items-center gap-1 rounded-lg border border-stone-300 bg-surface px-3 py-1.5 text-xs font-medium text-stone-700 transition hover:bg-stone-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pine disabled:opacity-50 cursor-pointer"
+              >
+                <X className="h-3.5 w-3.5" aria-hidden="true" />
+                {pendingAction === "cancelled"
+                  ? "Cancelling..."
+                  : "Cancel booking"}
+              </button>
+            ) : (
               <button
                 type="button"
                 disabled={isBusy}
@@ -163,7 +199,7 @@ export function LoanCard({
                 <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
                 {pendingAction === "returned" ? "Updating..." : "Mark returned"}
               </button>
-            )}
+            ))}
         </div>
       </div>
 

@@ -100,7 +100,7 @@ describe("LoanCommandService", () => {
   }
 
   it("allows non-overlapping reservations even when another future or active loan is approved, while rejecting overlapping dates", async () => {
-    const { service, loans, scheduler, drillId, alice, bob, carol, dan } =
+    const { service, loans, scheduler, drillId, alice, bob, carol, dan, setClock } =
       await setup();
 
     // Missing tool or self-borrowing rejected
@@ -190,15 +190,22 @@ describe("LoanCommandService", () => {
       "loan.requested",
     ]);
 
-    // Non-owner cannot mark returned; owner can
+    // Non-owner cannot mark returned
     await expect(service.markReturned(bob, bobLoanId)).rejects.toThrow(
       ForbiddenError,
     );
-    // Returning Bob's loan frees those dates cleanly, and an overdue loan blocks today until returned
+    // Cannot mark an unstarted future reservation returned before its start date
+    await expect(service.markReturned(alice, bobLoanId)).rejects.toThrow(
+      ConflictError,
+    );
+
+    // Advance to loan start date -> owner marks Bob's loan returned, freeing those dates
+    setClock(Date.parse("2026-12-10T10:00:00.000Z"));
     await service.markReturned(alice, bobLoanId);
     expect((await loans.findById(bobLoanId))?.status).toBe("returned");
 
-    // Overdue loan ending Nov 30 still physically blocks Dec 1 requests until returned
+    // Reset clock to Dec 1; overdue loan ending Nov 30 still blocks Dec 1 requests until returned
+    setClock(fixedNow);
     const overdueLoanId = await loans.insert({
       toolId: drillId,
       toolNameSnapshot: "Hammer Drill",
@@ -220,8 +227,52 @@ describe("LoanCommandService", () => {
     await service.markReturned(alice, overdueLoanId);
   });
 
+  it("supports cancelling pending and unstarted approved loans while blocking active in-hand cancellations", async () => {
+    const { service, loans, scheduler, drillId, alice, bob, carol, dan } = await setup();
+
+    await expect(
+      service.cancelLoan(bob, testId("loans", "missing")),
+    ).rejects.toThrow(NotFoundError);
+
+    const pendingId = await service.requestBorrow(bob, {
+      toolId: drillId,
+      startDate: "2026-12-15",
+      endDate: "2026-12-16",
+    });
+    // Stranger cannot cancel someone else's loan
+    await expect(service.cancelLoan(carol, pendingId)).rejects.toThrow(ForbiddenError);
+
+    // Borrower withdraws pending request -> loan.withdrawn sent to lender
+    await service.cancelLoan(bob, pendingId);
+    expect((await loans.findById(pendingId))?.status).toBe("cancelled");
+
+    // Lender cancels an unstarted future approved booking -> loan.cancelled sent to borrower
+    const futureApprovedId = await service.requestBorrow(dan, {
+      toolId: drillId,
+      startDate: "2026-12-20",
+      endDate: "2026-12-22",
+    });
+    await service.decideRequest(alice, futureApprovedId, "approved");
+    await service.cancelLoan(alice, futureApprovedId);
+    expect((await loans.findById(futureApprovedId))?.status).toBe("cancelled");
+
+    // Once a loan has started (`isLoanInHand`), it cannot be cancelled — must mark returned
+    const activeLoanId = await service.requestBorrow(carol, {
+      toolId: drillId,
+      startDate: "2026-12-01",
+      endDate: "2026-12-03",
+    });
+    await service.decideRequest(alice, activeLoanId, "approved");
+    await expect(service.cancelLoan(carol, activeLoanId)).rejects.toThrow(
+      ConflictError,
+    );
+
+    expect(scheduler.dispatched.map((e) => e.eventType)).toContain("loan.withdrawn");
+    expect(scheduler.dispatched.map((e) => e.eventType)).toContain("loan.cancelled");
+  });
+
   it("handles decline, missing entities, and overlapping approval guards", async () => {
-    const { service, loans, tools, scheduler, drillId, alice, bob, carol, admin } =
+    const { service, loans, tools, scheduler, drillId, alice, bob, carol, admin, setClock } =
       await setup();
 
     await expect(
@@ -270,19 +321,21 @@ describe("LoanCommandService", () => {
       service.decideRequest(alice, loanOrphan, "approved"),
     ).rejects.toThrow(NotFoundError);
 
-    // Default clock path
+    // Default clock path (use yesterday-to-tomorrow relative to clock so loan is active)
+    const todayIso = new Date().toISOString().slice(0, 10);
     const defaultService = new LoanCommandService(loans, tools, scheduler);
     const approvedOrphan = await loans.insert({
       toolId: testId("tools", "deleted"),
       toolNameSnapshot: "Ghost",
       lenderId: alice.userId,
       borrowerId: bob.userId,
-      startDate: "2026-12-10",
-      endDate: "2026-12-12",
+      startDate: todayIso,
+      endDate: "2099-12-12",
       status: "approved",
       createdAt: fixedNow,
       updatedAt: fixedNow,
     });
+    setClock(Date.now());
     await defaultService.markReturned(admin, approvedOrphan);
     expect((await loans.findById(approvedOrphan))?.status).toBe("returned");
   });

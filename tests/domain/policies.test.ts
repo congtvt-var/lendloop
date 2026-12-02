@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ForbiddenError } from "@convex/domain/errors";
 import {
   assertAdmin,
+  assertCanCancelLoan,
   assertCanDecideLoan,
   assertCanDeleteTool,
   assertCanMarkReturned,
@@ -38,5 +39,16 @@ describe("authorization policies", () => {
   it("requires the admin role for admin-only actions", () => {
     expect(() => assertAdmin(admin)).not.toThrow();
     expect(() => assertAdmin(owner)).toThrow(ForbiddenError);
+  });
+
+  it("lets borrower, lender, or admin cancel a loan and rejects strangers", () => {
+    const borrowerId = testId("users", "borrower");
+    const borrower = { userId: borrowerId, role: "user" as const };
+    const loan = { borrowerId, lenderId: ownerId };
+
+    expect(() => assertCanCancelLoan(borrower, loan)).not.toThrow();
+    expect(() => assertCanCancelLoan(owner, loan)).not.toThrow();
+    expect(() => assertCanCancelLoan(admin, loan)).not.toThrow();
+    expect(() => assertCanCancelLoan(neighbor, loan)).toThrow(ForbiddenError);
   });
 });

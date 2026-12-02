@@ -41,9 +41,17 @@ describe("buildLoanNotification", () => {
       status: "cancelled",
     });
     expect(cancelled.recipientRole).toBe("borrower");
-    expect(cancelled.message).toContain("no longer listed");
-    expect(cancelled.message).toContain("your request");
+    expect(cancelled.message).toContain("was cancelled");
     expect(cancelled.message).toContain("2026-12-10 to 2026-12-12");
+
+    const withdrawn = buildLoanNotification("loan.withdrawn", {
+      ...baseContext,
+      status: "cancelled",
+    });
+    expect(withdrawn.recipientRole).toBe("lender");
+    expect(withdrawn.recipientDisplayName).toBe("Alice");
+    expect(withdrawn.counterpartDisplayName).toBe("Bob");
+    expect(withdrawn.message).toContain("Bob cancelled");
   });
 
   it("keys idempotency on event, loan, and status so each state change is unique", () => {

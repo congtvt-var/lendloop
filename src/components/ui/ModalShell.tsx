@@ -17,6 +17,8 @@ const FOCUSABLE_SELECTOR =
 /**
  * Accessible dialog shell providing WAI-ARIA dialog semantics, Tab focus
  * trapping, focus restoration on close, Escape key handling, and backdrop click.
+ * Uses refs for `busy` and `onClose` so re-renders never tear down the effect,
+ * steal focus mid-submit, or lose the original trigger element.
  */
 export function ModalShell({
   title,
@@ -28,13 +30,20 @@ export function ModalShell({
   const titleId = useId();
   const subtitleId = useId();
   const dialogRef = useRef<HTMLDivElement>(null);
+  const busyRef = useRef(busy);
+  const onCloseRef = useRef(onClose);
+
+  busyRef.current = busy;
+  onCloseRef.current = onClose;
 
   useEffect(() => {
     const previouslyFocused = document.activeElement as HTMLElement | null;
 
     function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape" && !busy) {
-        onClose();
+      if (event.key === "Escape") {
+        if (!busyRef.current) {
+          onCloseRef.current();
+        }
         return;
       }
       if (event.key !== "Tab" || !dialogRef.current) {
@@ -64,7 +73,7 @@ export function ModalShell({
         previouslyFocused.focus();
       }
     };
-  }, [busy, onClose]);
+  }, []);
 
   return (
     <div

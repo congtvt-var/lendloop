@@ -38,6 +38,14 @@ export const decideRequest = mutation({
   },
 });
 
+export const cancelRequest = mutation({
+  args: { loanId: v.id("loans") },
+  handler: async (ctx, args) => {
+    const { actor } = await requireSignedInUser(ctx);
+    await createLoanCommandService(ctx).cancelLoan(actor, args.loanId);
+  },
+});
+
 export const markReturned = mutation({
   args: { loanId: v.id("loans") },
   handler: async (ctx, args) => {

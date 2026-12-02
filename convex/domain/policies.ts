@@ -50,3 +50,14 @@ export function assertCanMarkReturned(actor: ActorIdentity, lenderId: UserId): v
     );
   }
 }
+
+export function assertCanCancelLoan(
+  actor: ActorIdentity,
+  loan: { borrowerId: UserId; lenderId: UserId },
+): void {
+  if (!isAdmin(actor) && !isOwner(actor, loan.borrowerId) && !isOwner(actor, loan.lenderId)) {
+    throw new ForbiddenError(
+      "Forbidden: Only the borrower, tool owner, or an admin can cancel this loan.",
+    );
+  }
+}

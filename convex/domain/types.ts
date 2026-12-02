@@ -63,6 +63,7 @@ export const LOAN_EVENT_TYPES = [
   "loan.declined",
   "loan.returned",
   "loan.cancelled",
+  "loan.withdrawn",
 ] as const;
 export type LoanEventType = (typeof LOAN_EVENT_TYPES)[number];
 

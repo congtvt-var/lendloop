@@ -1,9 +1,18 @@
-import { getTodayIsoDate, validateBorrowDateRange } from "../domain/dates";
+import {
+  getMaxLocalTodayIsoDate,
+  getTodayIsoDate,
+  validateBorrowDateRange,
+} from "../domain/dates";
 import { ConflictError, NotFoundError, ValidationError } from "../domain/errors";
-import { assertCanDecideLoan, assertCanMarkReturned } from "../domain/policies";
+import {
+  assertCanCancelLoan,
+  assertCanDecideLoan,
+  assertCanMarkReturned,
+} from "../domain/policies";
 import {
   assertLoanTransition,
   findConflictingLoans,
+  isLoanInHand,
 } from "../domain/loanRules";
 import type { LoanId, ToolId } from "../domain/ids";
 import type { ActorIdentity, LoanEntity } from "../domain/types";
@@ -23,8 +32,8 @@ export interface BorrowRequestInput {
 }
 
 /**
- * Loan state changes: request, decide, return. Each check runs inside the same
- * Convex mutation, which is serializable, so overlap checks cannot race.
+ * Loan state changes: request, decide, cancel/withdraw, return. Each check runs
+ * inside the same Convex mutation, which is serializable, so overlap checks cannot race.
  */
 export class LoanCommandService {
   constructor(
@@ -108,6 +117,32 @@ export class LoanCommandService {
     await this.approve(loan, now);
   }
 
+  /**
+   * Cancels a pending request or an upcoming unstarted approved reservation.
+   * Once the loan's start date has arrived and the borrower may hold the item,
+   * it must be closed via `markReturned` instead.
+   */
+  async cancelLoan(actor: ActorIdentity, loanId: LoanId): Promise<void> {
+    const loan = await this.loans.findById(loanId);
+    if (!loan) {
+      throw new NotFoundError("Loan request not found.");
+    }
+    assertCanCancelLoan(actor, loan);
+    assertLoanTransition(loan.status, "cancelled");
+
+    const now = this.clock();
+    if (isLoanInHand(loan, getTodayIsoDate(now))) {
+      throw new ConflictError(
+        "This loan has already started; mark it returned once the tool comes back.",
+      );
+    }
+
+    await this.loans.patch(loan._id, { status: "cancelled", updatedAt: now });
+    const eventType =
+      actor.userId === loan.borrowerId ? "loan.withdrawn" : "loan.cancelled";
+    await this.scheduler.scheduleLoanEvent(loan._id, eventType);
+  }
+
   async markReturned(actor: ActorIdentity, loanId: LoanId): Promise<void> {
     const loan = await this.loans.findById(loanId);
     if (!loan) {
@@ -116,7 +151,14 @@ export class LoanCommandService {
     assertCanMarkReturned(actor, loan.lenderId);
     assertLoanTransition(loan.status, "returned");
 
-    await this.loans.patch(loan._id, { status: "returned", updatedAt: this.clock() });
+    const now = this.clock();
+    if (loan.startDate > getMaxLocalTodayIsoDate(now)) {
+      throw new ConflictError(
+        "Cannot mark a future loan returned before it starts; cancel the booking instead.",
+      );
+    }
+
+    await this.loans.patch(loan._id, { status: "returned", updatedAt: now });
     await this.scheduler.scheduleLoanEvent(loan._id, "loan.returned");
   }
 

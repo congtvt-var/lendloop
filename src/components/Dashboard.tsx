@@ -45,12 +45,15 @@ export function Dashboard() {
     handleToggleTrusted,
   } = useDashboardData(selectedCategory);
 
+  const effectiveTab: DashboardTab =
+    activeTab === "admin" && !isAdmin ? "browse" : activeTab;
+
   return (
     <div className="min-h-screen bg-canvas">
       <Navbar
         isAdmin={isAdmin}
         isTrustedLender={Boolean(currentUser?.isTrustedLender)}
-        activeTab={activeTab}
+        activeTab={effectiveTab}
         onSelectTab={(tab) => {
           setActionError(null);
           setActiveTab(tab);
@@ -81,11 +84,11 @@ export function Dashboard() {
           <div
             id={DASHBOARD_PANEL_ID}
             role="tabpanel"
-            aria-labelledby={tabElementId(activeTab)}
+            aria-labelledby={tabElementId(effectiveTab)}
             tabIndex={0}
             className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pine rounded-xl"
           >
-            {activeTab === "browse" && (
+            {effectiveTab === "browse" && (
               <BrowseToolsTab
                 tools={browseTools}
                 selectedCategory={selectedCategory}
@@ -96,7 +99,7 @@ export function Dashboard() {
               />
             )}
 
-            {activeTab === "my-listings" && (
+            {effectiveTab === "my-listings" && (
               <MyListingsTab
                 listings={myListings}
                 onAddTool={() => setShowCreateModal(true)}
@@ -105,7 +108,7 @@ export function Dashboard() {
               />
             )}
 
-            {activeTab === "my-requests" && (
+            {effectiveTab === "my-requests" && (
               <LoansListTab
                 title="My borrow requests"
                 emptyMessage="You haven’t requested any tools yet."
@@ -114,7 +117,7 @@ export function Dashboard() {
               />
             )}
 
-            {activeTab === "incoming" && (
+            {effectiveTab === "incoming" && (
               <LoansListTab
                 title="Incoming requests on your tools"
                 emptyMessage="No borrow requests on your tools yet."
@@ -123,7 +126,7 @@ export function Dashboard() {
               />
             )}
 
-            {activeTab === "admin" && isAdmin && (
+            {effectiveTab === "admin" && isAdmin && (
               <AdminPanelTab
                 users={adminUsers}
                 tools={adminAllTools}

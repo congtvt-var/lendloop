@@ -12,9 +12,16 @@ const MS_PER_DAY = 24 * 60 * 60 * 1000;
  * no earlier than the UTC date at (now - 12h), so this is the safe lower bound.
  */
 const MAX_BEHIND_UTC_MS = 12 * 60 * 60 * 1000;
+/** UTC+14 (Line Islands) is the furthest-ahead timezone on Earth. */
+const MAX_AHEAD_UTC_MS = 14 * 60 * 60 * 1000;
 
 export function getTodayIsoDate(nowMs: number = Date.now()): IsoDate {
   return new Date(nowMs).toISOString().slice(0, 10);
+}
+
+/** Upper bound for "today" across all inhabited timezones (`UTC+14`). */
+export function getMaxLocalTodayIsoDate(nowMs: number = Date.now()): IsoDate {
+  return getTodayIsoDate(nowMs + MAX_AHEAD_UTC_MS);
 }
 
 /** Calendar date in the caller's local timezone, for browser date pickers. */

@@ -4,6 +4,7 @@ import {
   dateRangesOverlap,
   getInclusiveDaysBetween,
   getLocalTodayIsoDate,
+  getMaxLocalTodayIsoDate,
   getTodayIsoDate,
   isValidIsoDate,
   validateBorrowDateRange,
@@ -14,6 +15,8 @@ describe("ISO date helpers", () => {
 
   it("validates ISO calendar dates strictly", () => {
     expect(isValidIsoDate(getTodayIsoDate())).toBe(true);
+    expect(isValidIsoDate(getMaxLocalTodayIsoDate())).toBe(true);
+    expect(getMaxLocalTodayIsoDate(nowMs)).toBe("2026-12-02");
     expect(isValidIsoDate("2026-12-01")).toBe(true);
     expect(isValidIsoDate("2026-02-30")).toBe(false);
     expect(isValidIsoDate("12/01/2026")).toBe(false);

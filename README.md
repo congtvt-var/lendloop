@@ -188,7 +188,7 @@ npx convex run users:setRoleInternal '{"email":"neighbor@example.com","role":"us
 
 | Direction | Endpoint or event | Signed canonical payload |
 |---|---|---|
-| Convex → n8n | `POST` notification webhook, events `loan.requested`, `loan.approved`, `loan.declined`, `loan.returned`, `loan.cancelled` | Raw JSON body |
+| Convex → n8n | `POST` notification webhook, events `loan.requested`, `loan.approved`, `loan.declined`, `loan.returned`, `loan.cancelled`, `loan.withdrawn` | Raw JSON body |
 | n8n → Convex | `GET /webhooks/n8n/overdue-loans` | `GET:/webhooks/n8n/overdue-loans` plus `?k=v` (sorted) when the query is present |
 | n8n → Convex | `POST /webhooks/n8n/automation-ack` | Raw JSON body |
 
