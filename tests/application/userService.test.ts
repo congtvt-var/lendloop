@@ -28,16 +28,17 @@ describe("UserQueryService & UserCommandService", () => {
     const id = await cmd.syncCurrentUser({
       clerkId: "clerk_1",
       displayName: "Alice",
-      email: "alice@example.com",
+      email: "Alice@Example.com",
     });
 
     const created = await repo.findById(id);
     expect(created?.role).toBe("user");
+    expect(created?.email).toBe("alice@example.com");
     expect(created?.isTrustedLender).toBe(false);
 
-    // Promote via single internal DB authority
+    // Promote via single internal DB authority (case-insensitive email lookup)
     now = 2000;
-    await cmd.setRoleByEmailInternal("alice@example.com", "admin");
+    await cmd.setRoleByEmailInternal("  ALICE@example.com ", "admin");
     expect((await query.getCurrentProfile("clerk_1"))?.role).toBe("admin");
 
     // Re-syncing profile updates displayName while preserving DB role

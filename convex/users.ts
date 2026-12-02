@@ -19,7 +19,7 @@ export const syncCurrentUser = mutation({
     return await createUserCommandService(ctx).syncCurrentUser({
       clerkId: identity.subject,
       displayName: derivePublicDisplayName(identity),
-      email: identity.email?.trim() || undefined,
+      email: identity.email?.trim().toLowerCase() || undefined,
     });
   },
 });

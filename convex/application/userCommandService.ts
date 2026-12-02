@@ -27,11 +27,12 @@ export class UserCommandService {
     }
 
     const now = this.clock();
+    const normalizedEmail = input.email?.trim().toLowerCase() || undefined;
     const existing = await this.users.findByClerkId(input.clerkId);
     if (existing) {
       await this.users.patch(existing._id, {
         displayName: input.displayName,
-        email: input.email ?? existing.email,
+        email: normalizedEmail ?? existing.email,
         updatedAt: now,
       });
       return existing._id;
@@ -40,7 +41,7 @@ export class UserCommandService {
     return await this.users.insert({
       clerkId: input.clerkId,
       displayName: input.displayName,
-      email: input.email,
+      email: normalizedEmail,
       role: "user",
       isTrustedLender: false,
       createdAt: now,
@@ -69,7 +70,7 @@ export class UserCommandService {
     email: string,
     role: UserRole,
   ): Promise<{ userId: UserId; role: UserRole }> {
-    const normalized = email.trim();
+    const normalized = email.trim().toLowerCase();
     const user = await this.users.findByEmail(normalized);
     if (!user) {
       throw new NotFoundError(`No synced user found with email ${normalized}`);

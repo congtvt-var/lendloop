@@ -167,7 +167,7 @@ export function LoanCard({
         </div>
       </div>
 
-      {(latestEvent || loan.lastReminderSentAt || loan.lastNotificationSentAt) && (
+      {(loan.lastReminderSentAt || latestEvent || loan.lastAutomationMessage) && (
         <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-stone-100 pt-2.5 text-xs text-ink-muted">
           {loan.lastReminderSentAt ? (
             <span className="inline-flex items-center gap-1.5 font-medium text-amber-800">
@@ -180,7 +180,15 @@ export function LoanCard({
               {latestEvent.summary}{" "}
               {formatRelativeActivityTime(latestEvent.createdAt)}
             </span>
-          ) : null}
+          ) : (
+            <span className="inline-flex items-center gap-1.5">
+              <Bell className="h-3.5 w-3.5 text-stone-400" aria-hidden="true" />
+              {loan.lastAutomationMessage}
+              {loan.lastNotificationSentAt
+                ? ` ${formatRelativeActivityTime(loan.lastNotificationSentAt)}`
+                : ""}
+            </span>
+          )}
         </div>
       )}
 

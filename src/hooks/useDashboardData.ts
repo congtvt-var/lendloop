@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useMutation, useQuery } from "convex/react";
 import { api } from "@convex/_generated/api";
 import type { Id } from "@convex/_generated/dataModel";
@@ -8,9 +8,9 @@ import type { ToolCategory } from "@convex/domain/types";
 import { formatUserError } from "@/lib/formatError";
 
 /**
- * Encapsulates dashboard queries and mutations so view components remain focused
- * on presentation. Admin queries fetch unfiltered listings independently of the
- * Browse tab category filter.
+ * Encapsulates dashboard queries and mutations. Uses a single live subscription
+ * for authenticated tools and derives filtered browse views locally so admins
+ * and members never maintain duplicate subscriptions or suffer filter flashes.
  */
 export function useDashboardData(selectedCategory: ToolCategory | "all") {
   const currentUser = useQuery(api.users.getCurrentUser);
@@ -19,14 +19,7 @@ export function useDashboardData(selectedCategory: ToolCategory | "all") {
   const isSynced = Boolean(currentUser);
   const isAdmin = currentUser?.role === "admin";
 
-  const browseTools = useQuery(
-    api.tools.listAuthenticated,
-    isSynced
-      ? {
-          category: selectedCategory === "all" ? undefined : selectedCategory,
-        }
-      : "skip",
-  );
+  const allTools = useQuery(api.tools.listAuthenticated, isSynced ? {} : "skip");
   const myListings = useQuery(api.tools.listMyListings, isSynced ? {} : "skip");
   const myRequests = useQuery(api.loans.listMyRequests, isSynced ? {} : "skip");
   const incomingRequests = useQuery(
@@ -34,10 +27,6 @@ export function useDashboardData(selectedCategory: ToolCategory | "all") {
     isSynced ? {} : "skip",
   );
 
-  const adminAllTools = useQuery(
-    api.tools.listAuthenticated,
-    isAdmin ? {} : "skip",
-  );
   const adminAllLoans = useQuery(
     api.loans.listAllLoansAdmin,
     isAdmin ? {} : "skip",
@@ -46,6 +35,14 @@ export function useDashboardData(selectedCategory: ToolCategory | "all") {
     api.users.listLendersForAdmin,
     isAdmin ? {} : "skip",
   );
+
+  const browseTools = useMemo(() => {
+    if (!allTools) return undefined;
+    if (selectedCategory === "all") return allTools;
+    return allTools.filter((tool) => tool.category === selectedCategory);
+  }, [allTools, selectedCategory]);
+
+  const adminAllTools = isAdmin ? allTools : undefined;
 
   const removeTool = useMutation(api.tools.remove);
   const setTrustedLender = useMutation(api.users.setTrustedLender);
