@@ -4,26 +4,28 @@ import { useId, useState, type FormEvent } from "react";
 import { useMutation } from "convex/react";
 import { api } from "@convex/_generated/api";
 import type { Id } from "@convex/_generated/dataModel";
-import { getTodayIsoDate } from "@convex/lib/validation";
+import { getLocalTodayIsoDate } from "@convex/lib/dates";
 import { ModalShell } from "@/components/ui/ModalShell";
+import {
+  INPUT_CLASS,
+  PRIMARY_BUTTON_CLASS,
+  SECONDARY_BUTTON_CLASS,
+} from "@/components/ui/formStyles";
 import { formatUserError } from "@/lib/formatError";
 import { formatLoanDurationLabel } from "@/lib/uiHelpers";
 import { CalendarDays } from "lucide-react";
-
-const INPUT_CLASS =
-  "mt-1 w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 transition focus:border-emerald-900 focus:outline-none focus:ring-2 focus:ring-emerald-900/15";
 
 export function BorrowModal({
   toolId,
   toolName,
   onClose,
 }: {
-  toolId: Id<"tools">;
+  toolId: string;
   toolName: string;
   onClose: () => void;
 }) {
   const requestBorrow = useMutation(api.loans.requestBorrow);
-  const todayIso = getTodayIsoDate();
+  const todayIso = getLocalTodayIsoDate();
 
   const startDateId = useId();
   const endDateId = useId();
@@ -43,7 +45,7 @@ export function BorrowModal({
     setError(null);
     try {
       await requestBorrow({
-        toolId,
+        toolId: toolId as Id<"tools">,
         startDate,
         endDate,
         note: note.trim() || undefined,
@@ -110,11 +112,8 @@ export function BorrowModal({
         </div>
 
         {durationLabel && (
-          <div className="flex items-center gap-2 rounded-lg border border-stone-200 bg-[#F5F3EE] px-3 py-2 text-xs font-medium text-stone-700">
-            <CalendarDays
-              className="h-3.5 w-3.5 text-emerald-900"
-              aria-hidden="true"
-            />
+          <div className="flex items-center gap-2 rounded-lg border border-stone-200 bg-surface-muted px-3 py-2 text-xs font-medium text-stone-700">
+            <CalendarDays className="h-3.5 w-3.5 text-pine" aria-hidden="true" />
             <span>{durationLabel}</span>
           </div>
         )}
@@ -156,14 +155,14 @@ export function BorrowModal({
             type="button"
             disabled={submitting}
             onClick={onClose}
-            className="rounded-lg border border-stone-300 bg-white px-4 py-2 text-sm font-medium text-stone-700 transition hover:bg-stone-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-900 disabled:opacity-50 cursor-pointer"
+            className={SECONDARY_BUTTON_CLASS}
           >
             Cancel
           </button>
           <button
             type="submit"
             disabled={submitting}
-            className="rounded-lg bg-[#14532D] px-4 py-2 text-sm font-medium text-white shadow-sm transition hover:bg-[#166534] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-900 focus-visible:ring-offset-2 disabled:opacity-50 cursor-pointer"
+            className={PRIMARY_BUTTON_CLASS}
           >
             {submitting ? "Submitting..." : "Send request"}
           </button>

@@ -30,17 +30,23 @@ export const dispatchLoanEvent = internalAction({
       return;
     }
 
+    const minimizedPayload = NotificationFactory.create(args.eventType, context);
     const webhookUrl = process.env.N8N_REQUEST_NOTIFICATION_WEBHOOK_URL;
     const webhookSecret = process.env.LENDLOOP_WEBHOOK_SECRET;
 
     if (!webhookUrl || !webhookSecret) {
-      console.warn(
-        `[LendLoop] Skipping outbound webhook (${args.eventType}): N8N_REQUEST_NOTIFICATION_WEBHOOK_URL or LENDLOOP_WEBHOOK_SECRET is not configured.`,
+      console.error(
+        `[LendLoop] Missing N8N_REQUEST_NOTIFICATION_WEBHOOK_URL or LENDLOOP_WEBHOOK_SECRET; recording delivery failure for ${args.eventType} on loan ${args.loanId}.`,
       );
+      await ctx.runMutation(internal.loans.recordAutomationActivityInternal, {
+        idempotencyKey: `dispatch-unconfigured:${minimizedPayload.idempotencyKey}`,
+        loanId: args.loanId,
+        eventType: `${args.eventType}.failed`,
+        summary: "Notification skipped: webhook environment not configured",
+      });
       return;
     }
 
-    const minimizedPayload = NotificationFactory.create(args.eventType, context);
     const rawBody = JSON.stringify({
       ...minimizedPayload,
       occurredAt: new Date().toISOString(),
@@ -64,8 +70,6 @@ export const dispatchLoanEvent = internalAction({
         });
 
         if (response.ok) {
-          // Delivery confirmation is written back idempotently by n8n via
-          // POST /webhooks/n8n/automation-ack, avoiding duplicate audit entries.
           return;
         }
 

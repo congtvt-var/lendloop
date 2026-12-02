@@ -1,29 +1,32 @@
 import { v } from "convex/values";
 import { internalMutation, mutation, query } from "./_generated/server";
-import { extractRoleFromJwt, requireSignedInUser } from "./lib/auth";
-import { createUserService } from "./repositories/convexRepositories";
+import { UnauthorizedError } from "./domain/errors";
+import { userRoleValidator } from "./domain/validators";
+import { requireSignedInUser } from "./lib/auth";
+import { derivePublicDisplayName } from "./lib/text";
+import {
+  createUserCommandService,
+  createUserQueryService,
+} from "./repositories/convexRepositories";
 
 export const syncCurrentUser = mutation({
   args: {},
   handler: async (ctx) => {
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) {
-      throw new Error("Unauthorized: Authentication required.");
+      throw new UnauthorizedError("Unauthorized: Authentication required.");
     }
 
-    const displayName =
-      identity.name?.trim() ||
-      identity.nickname?.trim() ||
-      identity.email?.split("@")[0] ||
-      "Neighbor";
+    const displayName = derivePublicDisplayName({
+      name: identity.name,
+      givenName: identity.givenName,
+      nickname: identity.nickname,
+    });
 
-    return await createUserService(ctx).syncCurrentUser({
+    return await createUserCommandService(ctx).syncCurrentUser({
       clerkId: identity.subject,
       displayName,
       email: identity.email?.trim(),
-      jwtRole: extractRoleFromJwt(
-        identity as unknown as Record<string, unknown>,
-      ),
     });
   },
 });
@@ -36,10 +39,7 @@ export const getCurrentUser = query({
       return null;
     }
 
-    return await createUserService(ctx).getCurrentProfile(
-      identity.subject,
-      extractRoleFromJwt(identity as unknown as Record<string, unknown>),
-    );
+    return await createUserQueryService(ctx).getCurrentProfile(identity.subject);
   },
 });
 
@@ -47,7 +47,7 @@ export const listLendersForAdmin = query({
   args: {},
   handler: async (ctx) => {
     const { actor } = await requireSignedInUser(ctx);
-    return await createUserService(ctx).listUsersForAdmin(actor);
+    return await createUserQueryService(ctx).listUsersForAdmin(actor);
   },
 });
 
@@ -58,7 +58,7 @@ export const setTrustedLender = mutation({
   },
   handler: async (ctx, args) => {
     const { actor } = await requireSignedInUser(ctx);
-    await createUserService(ctx).setTrustedLender(
+    await createUserCommandService(ctx).setTrustedLender(
       actor,
       args.userId,
       args.isTrusted,
@@ -69,10 +69,10 @@ export const setTrustedLender = mutation({
 export const setRoleInternal = internalMutation({
   args: {
     email: v.string(),
-    role: v.union(v.literal("user"), v.literal("admin")),
+    role: userRoleValidator,
   },
   handler: async (ctx, args) => {
-    return await createUserService(ctx).setRoleByEmailInternal(
+    return await createUserCommandService(ctx).setRoleByEmailInternal(
       args.email,
       args.role,
     );

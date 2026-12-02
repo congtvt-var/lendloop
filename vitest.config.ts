@@ -12,6 +12,7 @@ export default defineConfig({
         "convex/domain/**/*.ts",
         "convex/lib/**/*.ts",
         "convex/services/**/*.ts",
+        "convex/repositories/**/*.ts",
         "src/lib/**/*.ts",
       ],
       exclude: ["convex/services/repositories.ts"],
@@ -28,5 +29,8 @@ export default defineConfig({
       "@": path.resolve(__dirname, "./src"),
       "@convex": path.resolve(__dirname, "./convex"),
     },
+  },
+  esbuild: {
+    jsx: "automatic",
   },
 });

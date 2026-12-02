@@ -1,13 +1,19 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
+import {
+  categoryValidator,
+  conditionValidator,
+  loanStatusValidator,
+  userRoleValidator,
+} from "./domain/validators";
 
 export default defineSchema({
   users: defineTable({
     clerkId: v.string(),
     displayName: v.string(),
-    // Retained server-side only; never projected into public tool queries.
+    // Retained server-side only; never projected into public or neighbor queries.
     email: v.optional(v.string()),
-    role: v.union(v.literal("user"), v.literal("admin")),
+    role: userRoleValidator,
     isTrustedLender: v.boolean(),
     createdAt: v.number(),
     updatedAt: v.number(),
@@ -17,31 +23,15 @@ export default defineSchema({
 
   tools: defineTable({
     name: v.string(),
-    category: v.union(
-      v.literal("power_tools"),
-      v.literal("garden"),
-      v.literal("kitchen"),
-      v.literal("camping"),
-      v.literal("electronics"),
-      v.literal("automotive"),
-      v.literal("other"),
-    ),
-    condition: v.union(
-      v.literal("new"),
-      v.literal("like_new"),
-      v.literal("good"),
-      v.literal("fair"),
-    ),
+    category: categoryValidator,
+    condition: conditionValidator,
     description: v.string(),
     ownerId: v.id("users"),
-    status: v.union(v.literal("available"), v.literal("borrowed")),
     createdAt: v.number(),
     updatedAt: v.number(),
   })
     .index("by_owner", ["ownerId"])
-    .index("by_category", ["category"])
-    .index("by_status", ["status"])
-    .index("by_category_status", ["category", "status"]),
+    .index("by_category", ["category"]),
 
   loans: defineTable({
     toolId: v.id("tools"),
@@ -51,12 +41,7 @@ export default defineSchema({
     startDate: v.string(),
     endDate: v.string(),
     note: v.optional(v.string()),
-    status: v.union(
-      v.literal("pending"),
-      v.literal("approved"),
-      v.literal("declined"),
-      v.literal("returned"),
-    ),
+    status: loanStatusValidator,
     lastNotificationSentAt: v.optional(v.number()),
     lastReminderSentAt: v.optional(v.number()),
     lastAutomationMessage: v.optional(v.string()),

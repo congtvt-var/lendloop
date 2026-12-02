@@ -1,53 +1,18 @@
 import { NotFoundError, UnauthorizedError } from "../domain/errors";
 import type { ActorIdentity, UserEntity, UserRole } from "../domain/types";
-import { assertAdmin } from "../lib/validation";
-import type { UserRepository } from "./repositories";
+import { assertAdmin } from "../lib/rbac";
+import type { UserReader, UserRepository } from "./repositories";
 
 export interface SyncClerkUserInput {
   clerkId: string;
   displayName: string;
   email?: string;
-  jwtRole: UserRole | null;
 }
 
-export class UserService {
-  constructor(
-    private readonly users: UserRepository,
-    private readonly clock: () => number = () => Date.now(),
-  ) {}
+export class UserQueryService {
+  constructor(private readonly users: UserReader) {}
 
-  async syncCurrentUser(input: SyncClerkUserInput): Promise<string> {
-    if (!input.clerkId) {
-      throw new UnauthorizedError("Unauthorized: Authentication required.");
-    }
-
-    const now = this.clock();
-    const existing = await this.users.findByClerkId(input.clerkId);
-    if (existing) {
-      await this.users.patch(existing._id, {
-        displayName: input.displayName,
-        email: input.email ?? existing.email,
-        role: input.jwtRole === "admin" ? "admin" : existing.role,
-        updatedAt: now,
-      });
-      return existing._id;
-    }
-
-    return await this.users.insert({
-      clerkId: input.clerkId,
-      displayName: input.displayName,
-      email: input.email,
-      role: input.jwtRole === "admin" ? "admin" : "user",
-      isTrustedLender: false,
-      createdAt: now,
-      updatedAt: now,
-    });
-  }
-
-  async getCurrentProfile(
-    clerkId: string | null,
-    jwtRole: UserRole | null,
-  ): Promise<{
+  async getCurrentProfile(clerkId: string | null): Promise<{
     _id: string;
     displayName: string;
     role: UserRole;
@@ -63,7 +28,7 @@ export class UserService {
     return {
       _id: user._id,
       displayName: user.displayName,
-      role: jwtRole === "admin" || user.role === "admin" ? "admin" : "user",
+      role: user.role,
       isTrustedLender: user.isTrustedLender,
     };
   }
@@ -88,6 +53,44 @@ export class UserService {
         createdAt: u.createdAt,
       }))
       .sort((a, b) => a.displayName.localeCompare(b.displayName));
+  }
+}
+
+/**
+ * Manages neighbor account synchronization and DB-backed role updates
+ * (`users.role` is the single authoritative runtime source of truth).
+ */
+export class UserCommandService {
+  constructor(
+    private readonly users: UserRepository,
+    private readonly clock: () => number = () => Date.now(),
+  ) {}
+
+  async syncCurrentUser(input: SyncClerkUserInput): Promise<string> {
+    if (!input.clerkId) {
+      throw new UnauthorizedError("Unauthorized: Authentication required.");
+    }
+
+    const now = this.clock();
+    const existing = await this.users.findByClerkId(input.clerkId);
+    if (existing) {
+      await this.users.patch(existing._id, {
+        displayName: input.displayName,
+        email: input.email ?? existing.email,
+        updatedAt: now,
+      });
+      return existing._id;
+    }
+
+    return await this.users.insert({
+      clerkId: input.clerkId,
+      displayName: input.displayName,
+      email: input.email,
+      role: "user",
+      isTrustedLender: false,
+      createdAt: now,
+      updatedAt: now,
+    });
   }
 
   async setTrustedLender(

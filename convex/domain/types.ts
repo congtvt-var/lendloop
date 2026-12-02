@@ -30,6 +30,9 @@ export const TOOL_CONDITION_LABELS: Record<ToolCondition, string> = {
   fair: "Fair",
 };
 
+export const TOOL_STATUSES = ["available", "borrowed"] as const;
+export type ToolAvailabilityStatus = (typeof TOOL_STATUSES)[number];
+
 export const LOAN_STATUSES = [
   "pending",
   "approved",
@@ -38,7 +41,8 @@ export const LOAN_STATUSES = [
 ] as const;
 export type LoanStatus = (typeof LOAN_STATUSES)[number];
 
-export type UserRole = "user" | "admin";
+export const USER_ROLES = ["user", "admin"] as const;
+export type UserRole = (typeof USER_ROLES)[number];
 
 export interface ActorIdentity {
   userId: string;
@@ -63,7 +67,6 @@ export interface ToolEntity {
   condition: ToolCondition;
   description: string;
   ownerId: string;
-  status: "available" | "borrowed";
   createdAt: number;
   updatedAt: number;
 }
@@ -83,6 +86,14 @@ export interface LoanEntity {
   lastAutomationMessage?: string;
   createdAt: number;
   updatedAt: number;
+}
+
+export const AUTOMATION_EVENT_KINDS = {
+  OVERDUE_REMINDER_SENT: "overdue.reminder.sent",
+} as const;
+
+export function isReminderAutomationEvent(eventType: string): boolean {
+  return eventType === AUTOMATION_EVENT_KINDS.OVERDUE_REMINDER_SENT;
 }
 
 export interface AutomationEventEntity {

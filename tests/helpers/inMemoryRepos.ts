@@ -70,10 +70,6 @@ export class InMemoryToolRepo implements ToolRepository {
     return this.store.get(toolId) ?? null;
   }
 
-  async listAvailable(): Promise<ToolEntity[]> {
-    return Array.from(this.store.values()).filter((t) => t.status === "available");
-  }
-
   async listAll(category?: ToolCategory): Promise<ToolEntity[]> {
     const all = Array.from(this.store.values());
     return category ? all.filter((t) => t.category === category) : all;
@@ -93,7 +89,10 @@ export class InMemoryToolRepo implements ToolRepository {
   async patch(
     toolId: string,
     patch: Partial<
-      Pick<ToolEntity, "name" | "category" | "condition" | "description" | "status" | "updatedAt">
+      Pick<
+        ToolEntity,
+        "name" | "category" | "condition" | "description" | "updatedAt"
+      >
     >,
   ): Promise<void> {
     const existing = this.store.get(toolId);
@@ -175,8 +174,8 @@ export class InMemoryAutomationRepo implements AutomationEventRepository {
   ): Promise<AutomationEventEntity[]> {
     return this.events
       .filter((e) => e.loanId === loanId)
-      .slice(-limit)
-      .reverse();
+      .sort((a, b) => b.createdAt - a.createdAt)
+      .slice(0, limit);
   }
 
   async insert(data: Omit<AutomationEventEntity, "_id">): Promise<string> {

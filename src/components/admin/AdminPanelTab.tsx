@@ -1,20 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import type { Id } from "@convex/_generated/dataModel";
-import type { EnrichedLoanView } from "@convex/services/loanService";
-import type { UserRole } from "@convex/domain/types";
 import { LoanCard } from "@/components/loans/LoanCard";
-import type { AuthenticatedToolItem } from "@/components/tools/BrowseToolsTab";
 import { TrustedLenderBadge } from "@/components/ui/StatusBadges";
+import type {
+  AdminUserItem,
+  AuthenticatedToolItem,
+  EnrichedLoan,
+} from "@/types/lendloop";
 import { ShieldCheck, Trash2 } from "lucide-react";
-
-export interface AdminUserItem {
-  _id: string;
-  displayName: string;
-  role: UserRole;
-  isTrustedLender: boolean;
-}
 
 export function AdminPanelTab({
   users,
@@ -25,14 +19,14 @@ export function AdminPanelTab({
 }: {
   users: AdminUserItem[] | undefined;
   tools: AuthenticatedToolItem[] | undefined;
-  loans: EnrichedLoanView[] | undefined;
-  onToggleTrusted: (userId: Id<"users">, isTrusted: boolean) => void;
-  onDeleteTool: (toolId: Id<"tools">) => Promise<void>;
+  loans: EnrichedLoan[] | undefined;
+  onToggleTrusted: (userId: string, isTrusted: boolean) => void;
+  onDeleteTool: (toolId: string) => Promise<void>;
 }) {
   const [confirmingToolId, setConfirmingToolId] = useState<string | null>(null);
   const [deletingToolId, setDeletingToolId] = useState<string | null>(null);
 
-  async function handleConfirmDelete(toolId: Id<"tools">) {
+  async function handleConfirmDelete(toolId: string) {
     setDeletingToolId(toolId);
     try {
       await onDeleteTool(toolId);
@@ -45,12 +39,12 @@ export function AdminPanelTab({
   return (
     <section className="space-y-8">
       <div>
-        <h2 className="mb-3 text-lg font-semibold text-stone-900">
+        <h2 className="mb-3 text-lg font-semibold text-ink">
           Neighbors &amp; Trusted Lender status
         </h2>
-        <div className="overflow-x-auto rounded-xl border border-stone-200 bg-white shadow-sm">
+        <div className="overflow-x-auto rounded-xl border border-stone-200 bg-surface shadow-sm">
           <table className="min-w-full divide-y divide-stone-200 text-sm">
-            <thead className="bg-[#F5F3EE] text-left text-xs font-semibold text-stone-600">
+            <thead className="bg-surface-muted text-left text-xs font-semibold text-ink-muted">
               <tr>
                 <th className="px-4 py-3">Neighbor</th>
                 <th className="px-4 py-3">Role</th>
@@ -61,10 +55,10 @@ export function AdminPanelTab({
             <tbody className="divide-y divide-stone-100">
               {(users ?? []).map((u) => (
                 <tr key={u._id} className="hover:bg-stone-50/70">
-                  <td className="px-4 py-3 font-medium text-stone-900">
+                  <td className="px-4 py-3 font-medium text-ink">
                     {u.displayName}
                   </td>
-                  <td className="px-4 py-3 capitalize text-stone-600">
+                  <td className="px-4 py-3 capitalize text-ink-muted">
                     {u.role}
                   </td>
                   <td className="px-4 py-3">
@@ -77,16 +71,11 @@ export function AdminPanelTab({
                   <td className="px-4 py-3 text-right">
                     <button
                       type="button"
-                      onClick={() =>
-                        onToggleTrusted(
-                          u._id as Id<"users">,
-                          !u.isTrustedLender,
-                        )
-                      }
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-stone-300 bg-white px-2.5 py-1 text-xs font-medium text-stone-700 transition hover:bg-stone-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-900 cursor-pointer"
+                      onClick={() => onToggleTrusted(u._id, !u.isTrustedLender)}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-stone-300 bg-surface px-2.5 py-1 text-xs font-medium text-stone-700 transition hover:bg-stone-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pine cursor-pointer"
                     >
                       <ShieldCheck
-                        className="h-3.5 w-3.5 text-emerald-800"
+                        className="h-3.5 w-3.5 text-pine"
                         aria-hidden="true"
                       />
                       {u.isTrustedLender
@@ -102,7 +91,7 @@ export function AdminPanelTab({
       </div>
 
       <div>
-        <h2 className="mb-3 text-lg font-semibold text-stone-900">
+        <h2 className="mb-3 text-lg font-semibold text-ink">
           Manage all listings ({tools?.length ?? 0})
         </h2>
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
@@ -112,13 +101,13 @@ export function AdminPanelTab({
             return (
               <div
                 key={tool._id}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-stone-200 bg-white px-4 py-3 shadow-sm"
+                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-stone-200 bg-surface px-4 py-3 shadow-sm"
               >
                 <div className="min-w-0">
-                  <p className="truncate text-sm font-semibold text-stone-900">
+                  <p className="truncate text-sm font-semibold text-ink">
                     {tool.name}
                   </p>
-                  <p className="text-xs text-stone-600">
+                  <p className="text-xs text-ink-muted">
                     Owner: {tool.ownerDisplayName} • {tool.status}
                   </p>
                 </div>
@@ -129,16 +118,14 @@ export function AdminPanelTab({
                       type="button"
                       disabled={isDeleting}
                       onClick={() => setConfirmingToolId(null)}
-                      className="rounded-md border border-stone-300 bg-white px-2.5 py-1 text-xs font-medium text-stone-700 hover:bg-stone-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-900 disabled:opacity-50 cursor-pointer"
+                      className="rounded-md border border-stone-300 bg-surface px-2.5 py-1 text-xs font-medium text-stone-700 hover:bg-stone-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pine disabled:opacity-50 cursor-pointer"
                     >
                       Cancel
                     </button>
                     <button
                       type="button"
                       disabled={isDeleting}
-                      onClick={() =>
-                        handleConfirmDelete(tool._id as Id<"tools">)
-                      }
+                      onClick={() => handleConfirmDelete(tool._id)}
                       className="rounded-md bg-rose-700 px-2.5 py-1 text-xs font-medium text-white hover:bg-rose-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-700 disabled:opacity-50 cursor-pointer"
                     >
                       {isDeleting ? "Removing..." : "Confirm remove"}
@@ -148,7 +135,7 @@ export function AdminPanelTab({
                   <button
                     type="button"
                     onClick={() => setConfirmingToolId(tool._id)}
-                    className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-white px-2.5 py-1 text-xs font-medium text-rose-800 transition hover:bg-rose-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-700 cursor-pointer"
+                    className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-surface px-2.5 py-1 text-xs font-medium text-rose-800 transition hover:bg-rose-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-700 cursor-pointer"
                   >
                     <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                     Remove
@@ -161,11 +148,11 @@ export function AdminPanelTab({
       </div>
 
       <div>
-        <h2 className="mb-3 text-lg font-semibold text-stone-900">
+        <h2 className="mb-3 text-lg font-semibold text-ink">
           All loans ({loans?.length ?? 0})
         </h2>
         {!loans || loans.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-stone-300 bg-white p-8 text-center text-sm text-stone-600">
+          <div className="rounded-xl border border-dashed border-stone-300 bg-surface p-8 text-center text-sm text-ink-muted">
             No loans recorded.
           </div>
         ) : (

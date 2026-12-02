@@ -11,26 +11,21 @@ import {
   TOOL_CONDITION_LABELS,
   type ToolCategory,
   type ToolCondition,
-} from "@convex/lib/validation";
+} from "@convex/domain/types";
 import { ModalShell } from "@/components/ui/ModalShell";
+import {
+  INPUT_CLASS,
+  PRIMARY_BUTTON_CLASS,
+  SECONDARY_BUTTON_CLASS,
+} from "@/components/ui/formStyles";
 import { formatUserError } from "@/lib/formatError";
-
-interface InitialToolValues {
-  _id: Id<"tools">;
-  name: string;
-  category: ToolCategory;
-  condition: ToolCondition;
-  description: string;
-}
-
-const INPUT_CLASS =
-  "mt-1 w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 transition focus:border-emerald-900 focus:outline-none focus:ring-2 focus:ring-emerald-900/15";
+import type { EditableTool } from "@/types/lendloop";
 
 export function ToolFormModal({
   initialTool,
   onClose,
 }: {
-  initialTool?: InitialToolValues;
+  initialTool?: EditableTool;
   onClose: () => void;
 }) {
   const createTool = useMutation(api.tools.create);
@@ -54,16 +49,14 @@ export function ToolFormModal({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const isEditing = Boolean(initialTool);
-
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setSubmitting(true);
     setError(null);
     try {
-      if (isEditing && initialTool) {
+      if (initialTool) {
         await updateTool({
-          toolId: initialTool._id,
+          toolId: initialTool._id as Id<"tools">,
           name,
           category,
           condition,
@@ -87,7 +80,7 @@ export function ToolFormModal({
 
   return (
     <ModalShell
-      title={isEditing ? "Edit tool listing" : "List a tool"}
+      title={initialTool ? "Edit tool listing" : "List a tool"}
       subtitle="Visible only to signed-in neighborhood members"
       busy={submitting}
       onClose={onClose}
@@ -202,18 +195,18 @@ export function ToolFormModal({
             type="button"
             disabled={submitting}
             onClick={onClose}
-            className="rounded-lg border border-stone-300 bg-white px-4 py-2 text-sm font-medium text-stone-700 transition hover:bg-stone-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-900 disabled:opacity-50 cursor-pointer"
+            className={SECONDARY_BUTTON_CLASS}
           >
             Cancel
           </button>
           <button
             type="submit"
             disabled={submitting}
-            className="rounded-lg bg-[#14532D] px-4 py-2 text-sm font-medium text-white shadow-sm transition hover:bg-[#166534] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-900 focus-visible:ring-offset-2 disabled:opacity-50 cursor-pointer"
+            className={PRIMARY_BUTTON_CLASS}
           >
             {submitting
               ? "Saving..."
-              : isEditing
+              : initialTool
                 ? "Save changes"
                 : "Publish listing"}
           </button>

@@ -9,35 +9,19 @@ export function isConfiguredEnvValue(value: string | undefined): value is string
   );
 }
 
-/**
- * Module-scoped singleton container ensuring only one ConvexReactClient
- * instance is created per deployment URL in the browser lifecycle.
- */
-class ConvexClientSingleton {
-  private static instance: ConvexReactClient | null = null;
-  private static activeUrl: string | null = null;
+const clientCache = new Map<string, ConvexReactClient>();
 
-  static getClient(url: string | undefined): ConvexReactClient | null {
-    if (!isConfiguredEnvValue(url)) {
-      return null;
-    }
-    if (!ConvexClientSingleton.instance || ConvexClientSingleton.activeUrl !== url) {
-      ConvexClientSingleton.instance = new ConvexReactClient(url);
-      ConvexClientSingleton.activeUrl = url;
-    }
-    return ConvexClientSingleton.instance;
+export function getConvexClient(
+  url: string | undefined,
+): ConvexReactClient | null {
+  if (!isConfiguredEnvValue(url)) {
+    return null;
   }
-
-  static resetForTests(): void {
-    ConvexClientSingleton.instance = null;
-    ConvexClientSingleton.activeUrl = null;
+  const existing = clientCache.get(url);
+  if (existing) {
+    return existing;
   }
-}
-
-export function getConvexClient(url: string | undefined): ConvexReactClient | null {
-  return ConvexClientSingleton.getClient(url);
-}
-
-export function resetConvexClientSingleton(): void {
-  ConvexClientSingleton.resetForTests();
+  const client = new ConvexReactClient(url);
+  clientCache.set(url, client);
+  return client;
 }

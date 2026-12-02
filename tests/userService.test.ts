@@ -1,141 +1,110 @@
 import { describe, expect, it } from "vitest";
-import { ForbiddenError, NotFoundError, UnauthorizedError } from "@convex/domain/errors";
-import { UserService } from "@convex/services/userService";
+import {
+  ForbiddenError,
+  NotFoundError,
+  UnauthorizedError,
+} from "@convex/domain/errors";
+import { UserCommandService, UserQueryService } from "@convex/services/userService";
 import { InMemoryUserRepo } from "./helpers/inMemoryRepos";
 
-describe("UserService", () => {
+describe("UserQueryService & UserCommandService", () => {
   it("rejects unauthenticated sync attempts", async () => {
-    const service = new UserService(new InMemoryUserRepo());
+    const cmd = new UserCommandService(new InMemoryUserRepo());
     await expect(
-      service.syncCurrentUser({
+      cmd.syncCurrentUser({
         clerkId: "",
         displayName: "Anon",
-        jwtRole: null,
       }),
     ).rejects.toThrow(UnauthorizedError);
   });
 
-  it("creates, updates, and preserves/upgrades admin role without client escalation", async () => {
+  it("creates users with default user role and supports DB-authoritative promote and demote", async () => {
     const repo = new InMemoryUserRepo();
     let now = 1000;
-    const service = new UserService(repo, () => now);
+    const query = new UserQueryService(repo);
+    const cmd = new UserCommandService(repo, () => now);
 
-    const id = await service.syncCurrentUser({
+    const id = await cmd.syncCurrentUser({
       clerkId: "clerk_1",
       displayName: "Alice",
       email: "alice@example.com",
-      jwtRole: null,
     });
 
     const created = await repo.findById(id);
     expect(created?.role).toBe("user");
     expect(created?.isTrustedLender).toBe(false);
 
+    // Promote via single internal DB authority
     now = 2000;
-    await service.syncCurrentUser({
+    await cmd.setRoleByEmailInternal("alice@example.com", "admin");
+    expect((await query.getCurrentProfile("clerk_1"))?.role).toBe("admin");
+
+    // Re-syncing profile updates displayName while preserving DB role
+    now = 3000;
+    await cmd.syncCurrentUser({
       clerkId: "clerk_1",
       displayName: "Alice M.",
-      jwtRole: "admin",
     });
-
     const updated = await repo.findById(id);
     expect(updated?.displayName).toBe("Alice M.");
     expect(updated?.email).toBe("alice@example.com");
     expect(updated?.role).toBe("admin");
 
-    const profile = await service.getCurrentProfile("clerk_1", null);
-    expect(profile?.role).toBe("admin");
+    // Demoting admin -> user immediately revokes admin privileges
+    await cmd.setRoleByEmailInternal("alice@example.com", "user");
+    const demotedProfile = await query.getCurrentProfile("clerk_1");
+    expect(demotedProfile?.role).toBe("user");
+    await expect(
+      query.listUsersForAdmin({ userId: id, role: demotedProfile!.role }),
+    ).rejects.toThrow(ForbiddenError);
 
-    expect(await service.getCurrentProfile(null, null)).toBeNull();
-    expect(await service.getCurrentProfile("missing_clerk", null)).toBeNull();
-
-    const jwtAdminId = await service.syncCurrentUser({
-      clerkId: "clerk_2",
-      displayName: "Bob",
-      jwtRole: "admin",
-    });
-    expect((await repo.findById(jwtAdminId))?.role).toBe("admin");
-    const jwtProfile = await service.getCurrentProfile("clerk_2", "admin");
-    expect(jwtProfile?.role).toBe("admin");
-
-    // Existing regular user synced again without admin claim stays regular user
-    await service.syncCurrentUser({
-      clerkId: id ? "clerk_u2" : "clerk_u2",
-      displayName: "Regular 2",
-      jwtRole: null,
-    });
-    await service.syncCurrentUser({
-      clerkId: "clerk_u2",
-      displayName: "Regular 2 Updated",
-      jwtRole: null,
-    });
-    expect((await service.getCurrentProfile("clerk_u2", null))?.role).toBe("user");
+    expect(await query.getCurrentProfile(null)).toBeNull();
+    expect(await query.getCurrentProfile("missing_clerk")).toBeNull();
   });
 
-  it("covers getCurrentProfile fallback role for regular users", async () => {
+  it("enforces admin RBAC for listing users, Trusted Lender, and role changes", async () => {
     const repo = new InMemoryUserRepo();
-    const service = new UserService(repo);
-    await service.syncCurrentUser({
-      clerkId: "clerk_u",
-      displayName: "Regular",
-      jwtRole: null,
-    });
-    const profile = await service.getCurrentProfile("clerk_u", null);
-    expect(profile?.role).toBe("user");
-  });
+    const query = new UserQueryService(repo);
+    const cmd = new UserCommandService(repo, () => 5000);
 
-  it("enforces admin RBAC for listing users and toggling Trusted Lender", async () => {
-    const repo = new InMemoryUserRepo();
-    const service = new UserService(repo, () => 5000);
-
-    const bobId = await service.syncCurrentUser({
+    const bobId = await cmd.syncCurrentUser({
       clerkId: "c_bob",
       displayName: "Bob",
       email: "bob@example.com",
-      jwtRole: null,
     });
-    const aliceId = await service.syncCurrentUser({
+    const aliceId = await cmd.syncCurrentUser({
       clerkId: "c_alice",
       displayName: "Alice",
       email: "alice@example.com",
-      jwtRole: "admin",
     });
+    await cmd.setRoleByEmailInternal("alice@example.com", "admin");
 
     const regularActor = { userId: bobId, role: "user" as const };
     const adminActor = { userId: aliceId, role: "admin" as const };
 
-    await expect(service.listUsersForAdmin(regularActor)).rejects.toThrow(
+    await expect(query.listUsersForAdmin(regularActor)).rejects.toThrow(
       ForbiddenError,
     );
-    const listed = await service.listUsersForAdmin(adminActor);
+    const listed = await query.listUsersForAdmin(adminActor);
     expect(listed.map((u) => u.displayName)).toEqual(["Alice", "Bob"]);
 
     await expect(
-      service.setTrustedLender(regularActor, bobId, true),
+      cmd.setTrustedLender(regularActor, bobId, true),
     ).rejects.toThrow(ForbiddenError);
     await expect(
-      service.setTrustedLender(adminActor, "missing", true),
+      cmd.setTrustedLender(adminActor, "missing", true),
     ).rejects.toThrow(NotFoundError);
 
-    await service.setTrustedLender(adminActor, bobId, true);
+    await cmd.setTrustedLender(adminActor, bobId, true);
     expect((await repo.findById(bobId))?.isTrustedLender).toBe(true);
-  });
-
-  it("supports internal role assignment by email", async () => {
-    const repo = new InMemoryUserRepo();
-    const service = new UserService(repo);
-    await service.syncCurrentUser({
-      clerkId: "c_1",
-      displayName: "Dev",
-      email: "dev@example.com",
-      jwtRole: null,
-    });
 
     await expect(
-      service.setRoleByEmailInternal("nobody@example.com", "admin"),
+      cmd.setRoleByEmailInternal("unknown@example.com", "admin"),
     ).rejects.toThrow(NotFoundError);
 
-    const res = await service.setRoleByEmailInternal("dev@example.com", "admin");
-    expect(res.role).toBe("admin");
+    // Default clock path
+    const defaultClockCmd = new UserCommandService(repo);
+    await defaultClockCmd.setRoleByEmailInternal("bob@example.com", "admin");
+    expect((await repo.findById(bobId))?.role).toBe("admin");
   });
 });

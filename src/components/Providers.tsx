@@ -2,10 +2,13 @@
 
 import { ClerkProvider, useAuth } from "@clerk/nextjs";
 import { ConvexProviderWithClerk } from "convex/react-clerk";
-import { useEffect, useMemo, useRef, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { useMutation } from "convex/react";
 import { api } from "@convex/_generated/api";
 import { getConvexClient, isConfiguredEnvValue } from "@/lib/convexClient";
+
+const moduleConvexUrl = process.env.NEXT_PUBLIC_CONVEX_URL;
+const moduleConvexClient = getConvexClient(moduleConvexUrl);
 
 function UserSyncGate({ children }: { children: ReactNode }) {
   const { isSignedIn, userId } = useAuth();
@@ -31,19 +34,16 @@ function UserSyncGate({ children }: { children: ReactNode }) {
 }
 
 export function Providers({ children }: { children: ReactNode }) {
-  const convexUrl = process.env.NEXT_PUBLIC_CONVEX_URL;
   const clerkKey = process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY;
 
-  const convex = useMemo(() => getConvexClient(convexUrl), [convexUrl]);
-
-  if (!isConfiguredEnvValue(clerkKey) || !convex) {
+  if (!isConfiguredEnvValue(clerkKey) || !moduleConvexClient) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-stone-50 p-6">
-        <div className="max-w-lg rounded-xl border border-amber-200 bg-white p-6 shadow-sm">
-          <h1 className="text-lg font-semibold text-zinc-900">
+      <div className="flex min-h-screen items-center justify-center bg-canvas p-6">
+        <div className="max-w-lg rounded-xl border border-amber-200 bg-surface p-6 shadow-sm">
+          <h1 className="text-lg font-semibold text-ink">
             LendLoop Local Setup Required
           </h1>
-          <p className="mt-2 text-sm text-zinc-600">
+          <p className="mt-2 text-sm text-ink-muted">
             Configure{" "}
             <code className="rounded bg-stone-100 px-1 py-0.5 text-xs">
               NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY
@@ -77,7 +77,7 @@ export function Providers({ children }: { children: ReactNode }) {
 
   return (
     <ClerkProvider publishableKey={clerkKey}>
-      <ConvexProviderWithClerk client={convex} useAuth={useAuth}>
+      <ConvexProviderWithClerk client={moduleConvexClient} useAuth={useAuth}>
         <UserSyncGate>{children}</UserSyncGate>
       </ConvexProviderWithClerk>
     </ClerkProvider>

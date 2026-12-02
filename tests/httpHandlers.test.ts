@@ -9,7 +9,7 @@ describe("HTTP webhook endpoint handlers", () => {
   const secret = "super_secret_key_for_tests";
   const nowMs = 1_796_000_000_000;
 
-  it("handles GET /webhooks/n8n/overdue-loans auth and success", async () => {
+  it("handles GET /webhooks/n8n/overdue-loans auth, rejects unsigned query tampering, and returns signed results", async () => {
     const fetchOverdueLoans = vi.fn(async (today?: string) => ({
       todayIso: today ?? "2026-12-02",
       loans: [],
@@ -25,10 +25,45 @@ describe("HTTP webhook endpoint handlers", () => {
     expect(unauthRes.status).toBe(401);
     expect(fetchOverdueLoans).not.toHaveBeenCalled();
 
-    // Authorized with signed canonical GET payload
     const signer = new WebhookSigner(secret);
-    const { timestamp, signature } = await signer.sign(
-      "GET:/webhooks/n8n/overdue-loans",
+
+    // Signature for base path MUST NOT authorize a tampered ?today query
+    const baseSig = await signer.sign("GET:/webhooks/n8n/overdue-loans", nowMs);
+    const tamperedQueryRes = await handleOverdueLoansHttpRequest({
+      request: new Request(
+        "https://example.convex.site/webhooks/n8n/overdue-loans?today=2099-12-31",
+        {
+          headers: {
+            "X-LendLoop-Timestamp": baseSig.timestamp,
+            "X-LendLoop-Signature": baseSig.signature,
+          },
+        },
+      ),
+      secret,
+      fetchOverdueLoans,
+      nowMs,
+    });
+    expect(tamperedQueryRes.status).toBe(401);
+    expect(fetchOverdueLoans).not.toHaveBeenCalled();
+
+    // Base GET without query succeeds with base signature
+    const noDateRes = await handleOverdueLoansHttpRequest({
+      request: new Request("https://example.convex.site/webhooks/n8n/overdue-loans", {
+        headers: {
+          "X-LendLoop-Timestamp": baseSig.timestamp,
+          "X-LendLoop-Signature": baseSig.signature,
+        },
+      }),
+      secret,
+      fetchOverdueLoans,
+      nowMs,
+    });
+    expect(noDateRes.status).toBe(200);
+    expect(await noDateRes.json()).toEqual({ todayIso: "2026-12-02", loans: [] });
+
+    // Properly signed ?today=2026-12-05 succeeds
+    const datedSig = await signer.sign(
+      "GET:/webhooks/n8n/overdue-loans?today=2026-12-05",
       nowMs,
     );
     const okRes = await handleOverdueLoansHttpRequest({
@@ -36,8 +71,8 @@ describe("HTTP webhook endpoint handlers", () => {
         "https://example.convex.site/webhooks/n8n/overdue-loans?today=2026-12-05",
         {
           headers: {
-            "X-LendLoop-Timestamp": timestamp,
-            "X-LendLoop-Signature": signature,
+            "X-LendLoop-Timestamp": datedSig.timestamp,
+            "X-LendLoop-Signature": datedSig.signature,
           },
         },
       ),
@@ -48,29 +83,18 @@ describe("HTTP webhook endpoint handlers", () => {
     expect(okRes.status).toBe(200);
     expect(await okRes.json()).toEqual({ todayIso: "2026-12-05", loans: [] });
 
-    // Authorized without ?today param (exercises default fallback branch)
-    const noDateRes = await handleOverdueLoansHttpRequest({
-      request: new Request("https://example.convex.site/webhooks/n8n/overdue-loans", {
-        headers: {
-          "X-LendLoop-Timestamp": timestamp,
-          "X-LendLoop-Signature": signature,
-        },
-      }),
-      secret,
-      fetchOverdueLoans,
+    // Properly signed malformed ?today param -> 400
+    const badDateSig = await signer.sign(
+      "GET:/webhooks/n8n/overdue-loans?today=not-a-date",
       nowMs,
-    });
-    expect(noDateRes.status).toBe(200);
-    expect(await noDateRes.json()).toEqual({ todayIso: "2026-12-02", loans: [] });
-
-    // Malformed ?today param -> 400
+    );
     const badDateRes = await handleOverdueLoansHttpRequest({
       request: new Request(
         "https://example.convex.site/webhooks/n8n/overdue-loans?today=not-a-date",
         {
           headers: {
-            "X-LendLoop-Timestamp": timestamp,
-            "X-LendLoop-Signature": signature,
+            "X-LendLoop-Timestamp": badDateSig.timestamp,
+            "X-LendLoop-Signature": badDateSig.signature,
           },
         },
       ),
@@ -110,7 +134,6 @@ describe("HTTP webhook endpoint handlers", () => {
       });
     }
 
-    // Invalid signature -> 401
     const unauth = await handleAutomationAckHttpRequest({
       request: new Request(
         "https://example.convex.site/webhooks/n8n/automation-ack",
@@ -122,36 +145,31 @@ describe("HTTP webhook endpoint handlers", () => {
     });
     expect(unauth.status).toBe(401);
 
-    // Malformed JSON -> 400
-    expect((await signedPost("{bad")).status).toBe(400);
-
-    // Non-object JSON -> 400
+    expect((await signedPost("{not json")).status).toBe(400);
     expect((await signedPost("[]")).status).toBe(400);
+    expect(
+      (await signedPost(JSON.stringify({ idempotencyKey: "k", loanId: "" }))).status,
+    ).toBe(400);
 
-    // Missing required strings -> 400
-    expect((await signedPost(JSON.stringify({ idempotencyKey: "x" }))).status).toBe(400);
-
-    // Loan not found -> 404
-    const notFound = await signedPost(
+    const notFoundRes = await signedPost(
       JSON.stringify({
         idempotencyKey: "k1",
         loanId: "missing",
-        eventType: "overdue.reminder.sent",
-        summary: "Reminder sent",
+        eventType: "loan.requested.notified",
+        summary: "Notification delivered",
       }),
     );
-    expect(notFound.status).toBe(404);
+    expect(notFoundRes.status).toBe(404);
 
-    // Success -> 200
-    const success = await signedPost(
+    const okRes = await signedPost(
       JSON.stringify({
         idempotencyKey: "k2",
         loanId: "loan_1",
-        eventType: "overdue.reminder.sent",
-        summary: "Reminder sent",
+        eventType: "loan.requested.notified",
+        summary: "Notification delivered",
       }),
     );
-    expect(success.status).toBe(200);
-    expect(await success.json()).toEqual({ ok: true, deduplicated: false });
+    expect(okRes.status).toBe(200);
+    expect(await okRes.json()).toEqual({ ok: true, deduplicated: false });
   });
 });

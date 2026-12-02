@@ -1,29 +1,16 @@
 import { v } from "convex/values";
 import { mutation, query } from "./_generated/server";
+import { categoryValidator, conditionValidator } from "./domain/validators";
 import { requireSignedInUser } from "./lib/auth";
-import { createToolService } from "./repositories/convexRepositories";
-
-const categoryValidator = v.union(
-  v.literal("power_tools"),
-  v.literal("garden"),
-  v.literal("kitchen"),
-  v.literal("camping"),
-  v.literal("electronics"),
-  v.literal("automotive"),
-  v.literal("other"),
-);
-
-const conditionValidator = v.union(
-  v.literal("new"),
-  v.literal("like_new"),
-  v.literal("good"),
-  v.literal("fair"),
-);
+import {
+  createToolCommandService,
+  createToolQueryService,
+} from "./repositories/convexRepositories";
 
 export const listPublicAvailable = query({
   args: {},
   handler: async (ctx) => {
-    return await createToolService(ctx).listPublicAvailable();
+    return await createToolQueryService(ctx).listPublicAvailable();
   },
 });
 
@@ -33,7 +20,10 @@ export const listAuthenticated = query({
   },
   handler: async (ctx, args) => {
     const { actor } = await requireSignedInUser(ctx);
-    return await createToolService(ctx).listAuthenticated(actor, args.category);
+    return await createToolQueryService(ctx).listAuthenticated(
+      actor,
+      args.category,
+    );
   },
 });
 
@@ -41,7 +31,7 @@ export const listMyListings = query({
   args: {},
   handler: async (ctx) => {
     const { actor } = await requireSignedInUser(ctx);
-    return await createToolService(ctx).listMyListings(actor);
+    return await createToolQueryService(ctx).listMyListings(actor);
   },
 });
 
@@ -54,7 +44,7 @@ export const create = mutation({
   },
   handler: async (ctx, args) => {
     const { actor } = await requireSignedInUser(ctx);
-    return await createToolService(ctx).create(actor, args);
+    return await createToolCommandService(ctx).create(actor, args);
   },
 });
 
@@ -68,7 +58,7 @@ export const update = mutation({
   },
   handler: async (ctx, args) => {
     const { actor } = await requireSignedInUser(ctx);
-    await createToolService(ctx).update(actor, args);
+    await createToolCommandService(ctx).update(actor, args);
   },
 });
 
@@ -78,6 +68,6 @@ export const remove = mutation({
   },
   handler: async (ctx, args) => {
     const { actor } = await requireSignedInUser(ctx);
-    await createToolService(ctx).remove(actor, args.toolId);
+    await createToolCommandService(ctx).remove(actor, args.toolId);
   },
 });

@@ -1,6 +1,6 @@
 import type { GenericMutationCtx, GenericQueryCtx } from "convex/server";
 import { internal } from "../_generated/api";
-import type { DataModel, Id } from "../_generated/dataModel";
+import type { DataModel, Id, TableNames } from "../_generated/dataModel";
 import type { LoanEventType } from "../domain/notificationFactory";
 import type {
   AutomationEventEntity,
@@ -10,21 +10,51 @@ import type {
   ToolEntity,
   UserEntity,
 } from "../domain/types";
+import {
+  AutomationCommandService,
+  AutomationQueryService,
+} from "../services/automationService";
+import { LoanCommandService } from "../services/loanCommandService";
+import { LoanQueryService } from "../services/loanQueryService";
 import type {
+  AutomationEventReader,
   AutomationEventRepository,
   LoanEventScheduler,
+  LoanReader,
   LoanRepository,
+  ToolReader,
   ToolRepository,
+  UserReader,
   UserRepository,
 } from "../services/repositories";
-import { LoanService } from "../services/loanService";
-import { ToolService } from "../services/toolService";
-import { UserService } from "../services/userService";
+import { ToolCommandService, ToolQueryService } from "../services/toolService";
+import { UserCommandService, UserQueryService } from "../services/userService";
 
-type AnyDbCtx = GenericQueryCtx<DataModel> | GenericMutationCtx<DataModel>;
+type ReadCtx = GenericQueryCtx<DataModel>;
+type WriteCtx = GenericMutationCtx<DataModel>;
 
-export class ConvexUserRepository implements UserRepository {
-  constructor(private readonly ctx: AnyDbCtx) {}
+function normalizeTableId<T extends TableNames>(
+  ctx: ReadCtx,
+  table: T,
+  rawId: string,
+): Id<T> | null {
+  return ctx.db.normalizeId(table, rawId);
+}
+
+function requireNormalizedId<T extends TableNames>(
+  ctx: ReadCtx,
+  table: T,
+  rawId: string,
+): Id<T> {
+  const normalized = ctx.db.normalizeId(table, rawId);
+  if (!normalized) {
+    throw new Error(`Invalid ${table} identifier: ${rawId}`);
+  }
+  return normalized;
+}
+
+export class ConvexUserReader implements UserReader {
+  constructor(protected readonly ctx: ReadCtx) {}
 
   async findByClerkId(clerkId: string): Promise<UserEntity | null> {
     return await this.ctx.db
@@ -34,7 +64,7 @@ export class ConvexUserRepository implements UserRepository {
   }
 
   async findById(userId: string): Promise<UserEntity | null> {
-    const normalizedId = this.ctx.db.normalizeId("users", userId);
+    const normalizedId = normalizeTableId(this.ctx, "users", userId);
     if (!normalizedId) {
       return null;
     }
@@ -42,9 +72,10 @@ export class ConvexUserRepository implements UserRepository {
   }
 
   async findByIds(userIds: string[]): Promise<UserEntity[]> {
-    const docs = await Promise.all(
-      userIds.map((id) => this.ctx.db.get(id as Id<"users">)),
-    );
+    const normalized = userIds
+      .map((id) => normalizeTableId(this.ctx, "users", id))
+      .filter((id): id is Id<"users"> => id !== null);
+    const docs = await Promise.all(normalized.map((id) => this.ctx.db.get(id)));
     return docs.filter((d): d is NonNullable<typeof d> => d !== null);
   }
 
@@ -58,36 +89,36 @@ export class ConvexUserRepository implements UserRepository {
   async listAll(): Promise<UserEntity[]> {
     return await this.ctx.db.query("users").collect();
   }
+}
+
+export class ConvexUserRepository
+  extends ConvexUserReader
+  implements UserRepository
+{
+  constructor(private readonly writeCtx: WriteCtx) {
+    super(writeCtx);
+  }
 
   async insert(data: Omit<UserEntity, "_id">): Promise<string> {
-    const writableCtx = this.ctx as GenericMutationCtx<DataModel>;
-    return await writableCtx.db.insert("users", data);
+    return await this.writeCtx.db.insert("users", data);
   }
 
   async patch(userId: string, patch: Partial<UserEntity>): Promise<void> {
-    const writableCtx = this.ctx as GenericMutationCtx<DataModel>;
+    const id = requireNormalizedId(this.writeCtx, "users", userId);
     const { _id: _, ...rest } = patch;
-    await writableCtx.db.patch(userId as Id<"users">, rest);
+    await this.writeCtx.db.patch(id, rest);
   }
 }
 
-export class ConvexToolRepository implements ToolRepository {
-  constructor(private readonly ctx: AnyDbCtx) {}
+export class ConvexToolReader implements ToolReader {
+  constructor(protected readonly ctx: ReadCtx) {}
 
   async findById(toolId: string): Promise<ToolEntity | null> {
-    const normalizedId = this.ctx.db.normalizeId("tools", toolId);
+    const normalizedId = normalizeTableId(this.ctx, "tools", toolId);
     if (!normalizedId) {
       return null;
     }
     return await this.ctx.db.get(normalizedId);
-  }
-
-  async listAvailable(): Promise<ToolEntity[]> {
-    return await this.ctx.db
-      .query("tools")
-      .withIndex("by_status", (q) => q.eq("status", "available"))
-      .order("desc")
-      .collect();
   }
 
   async listAll(category?: ToolCategory): Promise<ToolEntity[]> {
@@ -102,18 +133,31 @@ export class ConvexToolRepository implements ToolRepository {
   }
 
   async listByOwner(ownerId: string): Promise<ToolEntity[]> {
+    const normalizedOwner = normalizeTableId(this.ctx, "users", ownerId);
+    if (!normalizedOwner) {
+      return [];
+    }
     return await this.ctx.db
       .query("tools")
-      .withIndex("by_owner", (q) => q.eq("ownerId", ownerId as Id<"users">))
+      .withIndex("by_owner", (q) => q.eq("ownerId", normalizedOwner))
       .order("desc")
       .collect();
   }
+}
+
+export class ConvexToolRepository
+  extends ConvexToolReader
+  implements ToolRepository
+{
+  constructor(private readonly writeCtx: WriteCtx) {
+    super(writeCtx);
+  }
 
   async insert(data: Omit<ToolEntity, "_id">): Promise<string> {
-    const writableCtx = this.ctx as GenericMutationCtx<DataModel>;
-    return await writableCtx.db.insert("tools", {
+    const ownerId = requireNormalizedId(this.writeCtx, "users", data.ownerId);
+    return await this.writeCtx.db.insert("tools", {
       ...data,
-      ownerId: data.ownerId as Id<"users">,
+      ownerId,
     });
   }
 
@@ -122,25 +166,25 @@ export class ConvexToolRepository implements ToolRepository {
     patch: Partial<
       Pick<
         ToolEntity,
-        "name" | "category" | "condition" | "description" | "status" | "updatedAt"
+        "name" | "category" | "condition" | "description" | "updatedAt"
       >
     >,
   ): Promise<void> {
-    const writableCtx = this.ctx as GenericMutationCtx<DataModel>;
-    await writableCtx.db.patch(toolId as Id<"tools">, patch);
+    const id = requireNormalizedId(this.writeCtx, "tools", toolId);
+    await this.writeCtx.db.patch(id, patch);
   }
 
   async delete(toolId: string): Promise<void> {
-    const writableCtx = this.ctx as GenericMutationCtx<DataModel>;
-    await writableCtx.db.delete(toolId as Id<"tools">);
+    const id = requireNormalizedId(this.writeCtx, "tools", toolId);
+    await this.writeCtx.db.delete(id);
   }
 }
 
-export class ConvexLoanRepository implements LoanRepository {
-  constructor(private readonly ctx: AnyDbCtx) {}
+export class ConvexLoanReader implements LoanReader {
+  constructor(protected readonly ctx: ReadCtx) {}
 
   async findById(loanId: string): Promise<LoanEntity | null> {
-    const normalizedId = this.ctx.db.normalizeId("loans", loanId);
+    const normalizedId = normalizeTableId(this.ctx, "loans", loanId);
     if (!normalizedId) {
       return null;
     }
@@ -151,28 +195,38 @@ export class ConvexLoanRepository implements LoanRepository {
     toolId: string,
     status: LoanStatus,
   ): Promise<LoanEntity[]> {
+    const normalizedTool = normalizeTableId(this.ctx, "tools", toolId);
+    if (!normalizedTool) {
+      return [];
+    }
     return await this.ctx.db
       .query("loans")
       .withIndex("by_tool_status", (q) =>
-        q.eq("toolId", toolId as Id<"tools">).eq("status", status),
+        q.eq("toolId", normalizedTool).eq("status", status),
       )
       .collect();
   }
 
   async listByBorrower(borrowerId: string): Promise<LoanEntity[]> {
+    const normalizedBorrower = normalizeTableId(this.ctx, "users", borrowerId);
+    if (!normalizedBorrower) {
+      return [];
+    }
     return await this.ctx.db
       .query("loans")
-      .withIndex("by_borrower", (q) =>
-        q.eq("borrowerId", borrowerId as Id<"users">),
-      )
+      .withIndex("by_borrower", (q) => q.eq("borrowerId", normalizedBorrower))
       .order("desc")
       .collect();
   }
 
   async listByLender(lenderId: string): Promise<LoanEntity[]> {
+    const normalizedLender = normalizeTableId(this.ctx, "users", lenderId);
+    if (!normalizedLender) {
+      return [];
+    }
     return await this.ctx.db
       .query("loans")
-      .withIndex("by_lender", (q) => q.eq("lenderId", lenderId as Id<"users">))
+      .withIndex("by_lender", (q) => q.eq("lenderId", normalizedLender))
       .order("desc")
       .collect();
   }
@@ -187,19 +241,34 @@ export class ConvexLoanRepository implements LoanRepository {
   async listAll(): Promise<LoanEntity[]> {
     return await this.ctx.db.query("loans").order("desc").collect();
   }
+}
+
+export class ConvexLoanRepository
+  extends ConvexLoanReader
+  implements LoanRepository
+{
+  constructor(private readonly writeCtx: WriteCtx) {
+    super(writeCtx);
+  }
 
   async insert(data: Omit<LoanEntity, "_id">): Promise<string> {
-    const writableCtx = this.ctx as GenericMutationCtx<DataModel>;
-    return await writableCtx.db.insert("loans", {
+    const toolId = requireNormalizedId(this.writeCtx, "tools", data.toolId);
+    const lenderId = requireNormalizedId(this.writeCtx, "users", data.lenderId);
+    const borrowerId = requireNormalizedId(
+      this.writeCtx,
+      "users",
+      data.borrowerId,
+    );
+    return await this.writeCtx.db.insert("loans", {
       ...data,
-      toolId: data.toolId as Id<"tools">,
-      lenderId: data.lenderId as Id<"users">,
-      borrowerId: data.borrowerId as Id<"users">,
+      toolId,
+      lenderId,
+      borrowerId,
     });
   }
 
   async patch(loanId: string, patch: Partial<LoanEntity>): Promise<void> {
-    const writableCtx = this.ctx as GenericMutationCtx<DataModel>;
+    const id = requireNormalizedId(this.writeCtx, "loans", loanId);
     const {
       _id: _,
       toolId,
@@ -207,19 +276,29 @@ export class ConvexLoanRepository implements LoanRepository {
       borrowerId,
       ...rest
     } = patch;
-    await writableCtx.db.patch(loanId as Id<"loans">, {
+    await this.writeCtx.db.patch(id, {
       ...rest,
-      ...(toolId ? { toolId: toolId as Id<"tools"> } : {}),
-      ...(lenderId ? { lenderId: lenderId as Id<"users"> } : {}),
-      ...(borrowerId ? { borrowerId: borrowerId as Id<"users"> } : {}),
+      ...(toolId
+        ? { toolId: requireNormalizedId(this.writeCtx, "tools", toolId) }
+        : {}),
+      ...(lenderId
+        ? { lenderId: requireNormalizedId(this.writeCtx, "users", lenderId) }
+        : {}),
+      ...(borrowerId
+        ? {
+            borrowerId: requireNormalizedId(
+              this.writeCtx,
+              "users",
+              borrowerId,
+            ),
+          }
+        : {}),
     });
   }
 }
 
-export class ConvexAutomationEventRepository
-  implements AutomationEventRepository
-{
-  constructor(private readonly ctx: AnyDbCtx) {}
+export class ConvexAutomationEventReader implements AutomationEventReader {
+  constructor(protected readonly ctx: ReadCtx) {}
 
   async findByIdempotencyKey(
     key: string,
@@ -234,62 +313,104 @@ export class ConvexAutomationEventRepository
     loanId: string,
     limit: number,
   ): Promise<AutomationEventEntity[]> {
+    const normalizedLoan = normalizeTableId(this.ctx, "loans", loanId);
+    if (!normalizedLoan) {
+      return [];
+    }
     return await this.ctx.db
       .query("automationEvents")
-      .withIndex("by_loan", (q) => q.eq("loanId", loanId as Id<"loans">))
+      .withIndex("by_loan", (q) => q.eq("loanId", normalizedLoan))
       .order("desc")
       .take(limit);
   }
+}
+
+export class ConvexAutomationEventRepository
+  extends ConvexAutomationEventReader
+  implements AutomationEventRepository
+{
+  constructor(private readonly writeCtx: WriteCtx) {
+    super(writeCtx);
+  }
 
   async insert(data: Omit<AutomationEventEntity, "_id">): Promise<string> {
-    const writableCtx = this.ctx as GenericMutationCtx<DataModel>;
-    return await writableCtx.db.insert("automationEvents", {
+    const loanId = requireNormalizedId(this.writeCtx, "loans", data.loanId);
+    return await this.writeCtx.db.insert("automationEvents", {
       ...data,
-      loanId: data.loanId as Id<"loans">,
+      loanId,
     });
   }
 }
 
 export class ConvexLoanEventScheduler implements LoanEventScheduler {
-  constructor(private readonly ctx: GenericMutationCtx<DataModel>) {}
+  constructor(private readonly ctx: WriteCtx) {}
 
   async scheduleLoanEvent(
     loanId: string,
     eventType: LoanEventType,
   ): Promise<void> {
+    const id = requireNormalizedId(this.ctx, "loans", loanId);
     await this.ctx.scheduler.runAfter(0, internal.webhooks.dispatchLoanEvent, {
-      loanId: loanId as Id<"loans">,
+      loanId: id,
       eventType,
     });
   }
 }
 
-export function createUserService(ctx: AnyDbCtx): UserService {
-  return new UserService(new ConvexUserRepository(ctx));
+export function createUserQueryService(ctx: ReadCtx): UserQueryService {
+  return new UserQueryService(new ConvexUserReader(ctx));
 }
 
-export function createToolService(ctx: AnyDbCtx): ToolService {
-  return new ToolService(
+export function createUserCommandService(ctx: WriteCtx): UserCommandService {
+  return new UserCommandService(new ConvexUserRepository(ctx));
+}
+
+export function createToolQueryService(ctx: ReadCtx): ToolQueryService {
+  return new ToolQueryService(
+    new ConvexToolReader(ctx),
+    new ConvexUserReader(ctx),
+    new ConvexLoanReader(ctx),
+  );
+}
+
+export function createToolCommandService(ctx: WriteCtx): ToolCommandService {
+  return new ToolCommandService(
     new ConvexToolRepository(ctx),
-    new ConvexUserRepository(ctx),
     new ConvexLoanRepository(ctx),
   );
 }
 
-export function createLoanService(ctx: AnyDbCtx): LoanService {
-  const noopScheduler: LoanEventScheduler = {
-    async scheduleLoanEvent() {},
-  };
-  const scheduler =
-    "scheduler" in ctx
-      ? new ConvexLoanEventScheduler(ctx)
-      : noopScheduler;
+export function createLoanQueryService(ctx: ReadCtx): LoanQueryService {
+  return new LoanQueryService(
+    new ConvexLoanReader(ctx),
+    new ConvexUserReader(ctx),
+    new ConvexAutomationEventReader(ctx),
+  );
+}
 
-  return new LoanService(
+export function createLoanCommandService(ctx: WriteCtx): LoanCommandService {
+  return new LoanCommandService(
     new ConvexLoanRepository(ctx),
-    new ConvexToolRepository(ctx),
-    new ConvexUserRepository(ctx),
+    new ConvexToolReader(ctx),
+    new ConvexLoanEventScheduler(ctx),
+  );
+}
+
+export function createAutomationQueryService(
+  ctx: ReadCtx,
+): AutomationQueryService {
+  return new AutomationQueryService(
+    new ConvexLoanReader(ctx),
+    new ConvexUserReader(ctx),
+    new ConvexAutomationEventReader(ctx),
+  );
+}
+
+export function createAutomationCommandService(
+  ctx: WriteCtx,
+): AutomationCommandService {
+  return new AutomationCommandService(
+    new ConvexLoanRepository(ctx),
     new ConvexAutomationEventRepository(ctx),
-    scheduler,
   );
 }

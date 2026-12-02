@@ -126,31 +126,33 @@ npm run build
 
 ```text
 convex/
-├── domain/          # DomainError hierarchy, core types, NotificationFactory + strategies
-├── lib/             # Clerk auth resolver, HMAC WebhookSigner, validation & RBAC guards
-├── services/        # Pure UserService, ToolService, LoanService & HTTP webhook handlers
-├── repositories/    # Concrete Convex database adapters implementing repository ports
-├── schema.ts        # Tables & secondary indexes
-├── users.ts         # Thin Convex entrypoints delegating to UserService
-├── tools.ts         # Thin Convex entrypoints delegating to ToolService
-├── loans.ts         # Thin Convex entrypoints delegating to LoanService
-├── webhooks.ts      # Outbound signed HTTP dispatcher using NotificationFactory
+├── domain/          # DomainError hierarchy, core enums/validators, NotificationFactory
+├── lib/             # Clerk auth resolver, HMAC WebhookSigner, dates, RBAC guards, text helpers
+├── services/        # Pure Query/Command/Automation services & HTTP webhook handlers
+├── repositories/    # Read/write Convex database adapters implementing repository ports
+├── schema.ts        # Tables & secondary indexes sharing single-source validators
+├── users.ts         # Thin Convex entrypoints delegating to UserQuery/CommandService
+├── tools.ts         # Thin Convex entrypoints delegating to ToolQuery/CommandService
+├── loans.ts         # Thin Convex entrypoints delegating to Loan/Automation services
+├── webhooks.ts      # Outbound signed HTTP dispatcher recording failures cleanly on loans
 └── http.ts          # Signed n8n HTTP endpoints
 
 src/
-├── lib/             # Singleton Convex client factory & env configuration helpers
-└── components/      # Feature-scoped UI modules (layout, tools, loans, admin, ui)
+├── hooks/           # Dashboard data hook separating queries/mutations from views
+├── types/           # Backend-derived FunctionReturnType aliases (zero drift/casts)
+├── lib/             # Module-scoped Convex client, error formatter, UI icon/time helpers
+└── components/      # Modular accessible UI (layout, tools, loans, admin, ui)
 ```
 
-### Promoting an Admin User
+### Promoting or Demoting an Admin User
 
-Client mutations cannot assign or escalate roles. Promote an admin either by:
+`users.role` in Convex DB is the **single authoritative runtime source of truth**. Client mutations cannot assign or escalate roles. Promote or demote a signed-in user exclusively via the internal-only Convex CLI mutation:
 
-1. Setting `{"role": "admin"}` in **Clerk Dashboard -> Users -> Public metadata** (and adding `"publicMetadata": "{{user.public_metadata}}"` to the Clerk `convex` JWT template), **or**
-2. Running the internal-only Convex CLI mutation after signing in once:
-   ```bash
-   npx convex run users:setRoleInternal '{"email":"neighbor@example.com","role":"admin"}'
-   ```
+```bash
+npx convex run users:setRoleInternal '{"email":"neighbor@example.com","role":"admin"}'
+# Demote back to regular user:
+npx convex run users:setRoleInternal '{"email":"neighbor@example.com","role":"user"}'
+```
 
 ---
 

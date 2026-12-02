@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, type ReactNode } from "react";
+import { useEffect, useId, useRef, type ReactNode } from "react";
 import { X } from "lucide-react";
 
 interface ModalShellProps {
@@ -11,10 +11,12 @@ interface ModalShellProps {
   children: ReactNode;
 }
 
+const FOCUSABLE_SELECTOR =
+  'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
 /**
- * Shared accessible modal container implementing WAI-ARIA dialog semantics,
- * Escape-key handling, and backdrop dismissal while guarding against accidental
- * closes during active mutations.
+ * Accessible dialog shell providing WAI-ARIA dialog semantics, Tab focus
+ * trapping, focus restoration on close, Escape key handling, and backdrop click.
  */
 export function ModalShell({
   title,
@@ -25,15 +27,43 @@ export function ModalShell({
 }: ModalShellProps) {
   const titleId = useId();
   const subtitleId = useId();
+  const dialogRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
+    const previouslyFocused = document.activeElement as HTMLElement | null;
+
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape" && !busy) {
         onClose();
+        return;
+      }
+      if (event.key !== "Tab" || !dialogRef.current) {
+        return;
+      }
+      const focusable = Array.from(
+        dialogRef.current.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR),
+      );
+      if (focusable.length === 0) {
+        return;
+      }
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
       }
     }
+
     window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+      if (previouslyFocused && typeof previouslyFocused.focus === "function") {
+        previouslyFocused.focus();
+      }
+    };
   }, [busy, onClose]);
 
   return (
@@ -46,24 +76,25 @@ export function ModalShell({
       }}
     >
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
         aria-describedby={subtitle ? subtitleId : undefined}
-        className="w-full max-w-md rounded-2xl border border-stone-200 bg-white p-6 shadow-xl"
+        className="w-full max-w-md rounded-2xl border border-stone-200 bg-surface p-6 shadow-xl"
       >
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0">
             <h2
               id={titleId}
-              className="text-lg font-semibold tracking-tight text-stone-900"
+              className="text-lg font-semibold tracking-tight text-ink"
             >
               {title}
             </h2>
             {subtitle && (
               <p
                 id={subtitleId}
-                className="mt-0.5 truncate text-xs font-medium text-stone-600"
+                className="mt-0.5 truncate text-xs font-medium text-ink-muted"
               >
                 {subtitle}
               </p>
@@ -74,7 +105,7 @@ export function ModalShell({
             disabled={busy}
             onClick={onClose}
             aria-label="Close modal"
-            className="rounded-lg p-1.5 text-stone-500 transition hover:bg-stone-100 hover:text-stone-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-900 disabled:opacity-40 cursor-pointer"
+            className="rounded-lg p-1.5 text-stone-500 transition hover:bg-stone-100 hover:text-stone-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pine disabled:opacity-40 cursor-pointer"
           >
             <X className="h-5 w-5" aria-hidden="true" />
           </button>

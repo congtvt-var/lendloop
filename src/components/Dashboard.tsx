@@ -1,29 +1,18 @@
 "use client";
 
-import { useMutation, useQuery } from "convex/react";
-import { api } from "@convex/_generated/api";
-import type { Id } from "@convex/_generated/dataModel";
-import type { ToolCategory, ToolCondition } from "@convex/domain/types";
 import { useState } from "react";
-import { formatUserError } from "@/lib/formatError";
+import type { ToolCategory } from "@convex/domain/types";
+import { useDashboardData } from "@/hooks/useDashboardData";
+import type { DashboardTab, EditableTool } from "@/types/lendloop";
 import { AdminPanelTab } from "./admin/AdminPanelTab";
-import { Navbar, type DashboardTab } from "./layout/Navbar";
+import { Navbar } from "./layout/Navbar";
 import { BorrowModal } from "./loans/BorrowModal";
 import { LoansListTab } from "./loans/LoansListTab";
 import { BrowseToolsTab } from "./tools/BrowseToolsTab";
 import { MyListingsTab } from "./tools/MyListingsTab";
 import { ToolFormModal } from "./tools/ToolFormModal";
 
-interface EditableTool {
-  _id: Id<"tools">;
-  name: string;
-  category: ToolCategory;
-  condition: ToolCondition;
-  description: string;
-}
-
 export function Dashboard() {
-  const currentUser = useQuery(api.users.getCurrentUser);
   const [selectedCategory, setSelectedCategory] = useState<ToolCategory | "all">(
     "all",
   );
@@ -33,64 +22,30 @@ export function Dashboard() {
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [editingTool, setEditingTool] = useState<EditableTool | null>(null);
   const [borrowingTool, setBorrowingTool] = useState<{
-    _id: Id<"tools">;
+    _id: string;
     name: string;
   } | null>(null);
-  const [actionError, setActionError] = useState<string | null>(null);
 
-  const isSynced = Boolean(currentUser);
-  const isAdmin = currentUser?.role === "admin";
-
-  const allTools = useQuery(
-    api.tools.listAuthenticated,
-    isSynced
-      ? {
-          category: selectedCategory === "all" ? undefined : selectedCategory,
-        }
-      : "skip",
-  );
-  const myListings = useQuery(api.tools.listMyListings, isSynced ? {} : "skip");
-  const myRequests = useQuery(api.loans.listMyRequests, isSynced ? {} : "skip");
-  const incomingRequests = useQuery(
-    api.loans.listIncomingRequests,
-    isSynced ? {} : "skip",
-  );
-
-  const adminAllLoans = useQuery(
-    api.loans.listAllLoansAdmin,
-    isAdmin ? {} : "skip",
-  );
-  const adminUsers = useQuery(
-    api.users.listLendersForAdmin,
-    isAdmin ? {} : "skip",
-  );
-
-  const removeTool = useMutation(api.tools.remove);
-  const setTrustedLender = useMutation(api.users.setTrustedLender);
-
-  const pendingIncomingCount =
-    incomingRequests?.filter((r) => r.status === "pending").length ?? 0;
-
-  async function handleDeleteTool(toolId: Id<"tools">) {
-    setActionError(null);
-    try {
-      await removeTool({ toolId });
-    } catch (err) {
-      setActionError(formatUserError(err, "Could not delete listing."));
-    }
-  }
-
-  async function handleToggleTrusted(userId: Id<"users">, isTrusted: boolean) {
-    setActionError(null);
-    try {
-      await setTrustedLender({ userId, isTrusted });
-    } catch (err) {
-      setActionError(formatUserError(err, "Could not update lender status."));
-    }
-  }
+  const {
+    currentUser,
+    isSynced,
+    isAdmin,
+    browseTools,
+    myListings,
+    myRequests,
+    incomingRequests,
+    adminAllTools,
+    adminAllLoans,
+    adminUsers,
+    pendingIncomingCount,
+    actionError,
+    setActionError,
+    handleDeleteTool,
+    handleToggleTrusted,
+  } = useDashboardData(selectedCategory);
 
   return (
-    <div className="min-h-screen bg-[#FAF9F6]">
+    <div className="min-h-screen bg-canvas">
       <Navbar
         isAdmin={isAdmin}
         isTrustedLender={Boolean(currentUser?.isTrustedLender)}
@@ -118,14 +73,14 @@ export function Dashboard() {
         )}
 
         {!isSynced ? (
-          <div className="rounded-xl border border-stone-200 bg-white p-8 text-center text-sm text-stone-600">
+          <div className="rounded-xl border border-stone-200 bg-surface p-8 text-center text-sm text-ink-muted">
             Syncing your neighbor profile...
           </div>
         ) : (
           <>
             {activeTab === "browse" && (
               <BrowseToolsTab
-                tools={allTools}
+                tools={browseTools}
                 selectedCategory={selectedCategory}
                 onSelectCategory={setSelectedCategory}
                 searchQuery={searchQuery}
@@ -164,7 +119,7 @@ export function Dashboard() {
             {activeTab === "admin" && isAdmin && (
               <AdminPanelTab
                 users={adminUsers}
-                tools={allTools}
+                tools={adminAllTools}
                 loans={adminAllLoans}
                 onToggleTrusted={handleToggleTrusted}
                 onDeleteTool={handleDeleteTool}

@@ -6,6 +6,23 @@
 const DEFAULT_MAX_TIMESTAMP_SKEW_SECONDS = 300;
 const SIGNATURE_PREFIX = "sha256=";
 
+/**
+ * Builds a deterministic canonical request string for HMAC signing so query
+ * parameters (such as `?today=YYYY-MM-DD`) are integrity-protected against tampering.
+ */
+export function buildCanonicalHttpRequest(
+  method: string,
+  requestUrl: string,
+): string {
+  const url = new URL(requestUrl);
+  const sortedEntries = Array.from(url.searchParams.entries()).sort((a, b) =>
+    a[0] === b[0] ? a[1].localeCompare(b[1]) : a[0].localeCompare(b[0]),
+  );
+  const canonicalQuery =
+    sortedEntries.length > 0 ? `?${new URLSearchParams(sortedEntries).toString()}` : "";
+  return `${method.toUpperCase()}:${url.pathname}${canonicalQuery}`;
+}
+
 function toHex(bytes: Uint8Array): string {
   return Array.from(bytes)
     .map((b) => b.toString(16).padStart(2, "0"))

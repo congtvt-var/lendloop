@@ -6,7 +6,12 @@ import {
   query,
 } from "./_generated/server";
 import { requireSignedInUser } from "./lib/auth";
-import { createLoanService } from "./repositories/convexRepositories";
+import {
+  createAutomationCommandService,
+  createAutomationQueryService,
+  createLoanCommandService,
+  createLoanQueryService,
+} from "./repositories/convexRepositories";
 
 export const requestBorrow = mutation({
   args: {
@@ -17,7 +22,7 @@ export const requestBorrow = mutation({
   },
   handler: async (ctx, args) => {
     const { actor } = await requireSignedInUser(ctx);
-    return await createLoanService(ctx).requestBorrow(actor, args);
+    return await createLoanCommandService(ctx).requestBorrow(actor, args);
   },
 });
 
@@ -28,7 +33,11 @@ export const decideRequest = mutation({
   },
   handler: async (ctx, args) => {
     const { actor } = await requireSignedInUser(ctx);
-    await createLoanService(ctx).decideRequest(actor, args.loanId, args.decision);
+    await createLoanCommandService(ctx).decideRequest(
+      actor,
+      args.loanId,
+      args.decision,
+    );
   },
 });
 
@@ -38,7 +47,7 @@ export const markReturned = mutation({
   },
   handler: async (ctx, args) => {
     const { actor } = await requireSignedInUser(ctx);
-    await createLoanService(ctx).markReturned(actor, args.loanId);
+    await createLoanCommandService(ctx).markReturned(actor, args.loanId);
   },
 });
 
@@ -46,7 +55,7 @@ export const listMyRequests = query({
   args: {},
   handler: async (ctx) => {
     const { actor } = await requireSignedInUser(ctx);
-    return await createLoanService(ctx).listMyRequests(actor);
+    return await createLoanQueryService(ctx).listMyRequests(actor);
   },
 });
 
@@ -54,7 +63,7 @@ export const listIncomingRequests = query({
   args: {},
   handler: async (ctx) => {
     const { actor } = await requireSignedInUser(ctx);
-    return await createLoanService(ctx).listIncomingRequests(actor);
+    return await createLoanQueryService(ctx).listIncomingRequests(actor);
   },
 });
 
@@ -62,7 +71,7 @@ export const listAllLoansAdmin = query({
   args: {},
   handler: async (ctx) => {
     const { actor } = await requireSignedInUser(ctx);
-    return await createLoanService(ctx).listAllLoansAdmin(actor);
+    return await createLoanQueryService(ctx).listAllLoansAdmin(actor);
   },
 });
 
@@ -71,7 +80,9 @@ export const getNotificationPayloadInternal = internalQuery({
     loanId: v.id("loans"),
   },
   handler: async (ctx, args) => {
-    return await createLoanService(ctx).getNotificationContext(args.loanId);
+    return await createLoanQueryService(ctx).getNotificationContext(
+      args.loanId,
+    );
   },
 });
 
@@ -80,7 +91,9 @@ export const getOverdueLoansInternal = internalQuery({
     todayIso: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
-    return await createLoanService(ctx).getOverdueLoans(args.todayIso);
+    return await createAutomationQueryService(ctx).getOverdueLoans(
+      args.todayIso,
+    );
   },
 });
 
@@ -92,6 +105,8 @@ export const recordAutomationActivityInternal = internalMutation({
     summary: v.string(),
   },
   handler: async (ctx, args) => {
-    return await createLoanService(ctx).recordAutomationActivity(args);
+    return await createAutomationCommandService(ctx).recordAutomationActivity(
+      args,
+    );
   },
 });

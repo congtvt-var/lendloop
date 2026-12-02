@@ -1,56 +1,57 @@
 import type { ToolCategory } from "@convex/domain/types";
-import { isValidIsoDate } from "@convex/lib/validation";
+import { getInclusiveDaysBetween } from "@convex/lib/dates";
 import {
   Car,
-  Cpu,
   Hammer,
+  Package,
+  Plug,
   Sprout,
   Tent,
   Utensils,
-  Wrench,
   type LucideIcon,
 } from "lucide-react";
 
-const CATEGORY_ICONS: Record<ToolCategory, LucideIcon> = {
+const CATEGORY_ICON_MAP: Record<ToolCategory, LucideIcon> = {
   power_tools: Hammer,
   garden: Sprout,
   kitchen: Utensils,
   camping: Tent,
-  electronics: Cpu,
+  electronics: Plug,
   automotive: Car,
-  other: Wrench,
+  other: Package,
 };
 
 export function getCategoryIcon(category: ToolCategory): LucideIcon {
-  return CATEGORY_ICONS[category] ?? Wrench;
-}
-
-/**
- * Calculates inclusive loan day count for valid YYYY-MM-DD bounds.
- * Returns null if dates are incomplete or inverted.
- */
-export function getInclusiveLoanDays(
-  startDate: string,
-  endDate: string,
-): number | null {
-  if (!isValidIsoDate(startDate) || !isValidIsoDate(endDate)) {
-    return null;
-  }
-  if (endDate < startDate) {
-    return null;
-  }
-  const startMs = Date.parse(`${startDate}T00:00:00.000Z`);
-  const endMs = Date.parse(`${endDate}T00:00:00.000Z`);
-  return Math.round((endMs - startMs) / (1000 * 60 * 60 * 24)) + 1;
+  return CATEGORY_ICON_MAP[category];
 }
 
 export function formatLoanDurationLabel(
   startDate: string,
   endDate: string,
 ): string | null {
-  const days = getInclusiveLoanDays(startDate, endDate);
+  const days = getInclusiveDaysBetween(startDate, endDate);
   if (days === null) {
     return null;
   }
-  return `${days} ${days === 1 ? "day" : "days"}`;
+  return days === 1 ? "Same-day loan" : `${days}-day loan`;
+}
+
+export function formatRelativeActivityTime(
+  timestampMs: number,
+  nowMs: number = Date.now(),
+): string {
+  const deltaSeconds = Math.max(0, Math.floor((nowMs - timestampMs) / 1000));
+  if (deltaSeconds < 60) {
+    return "just now";
+  }
+  const minutes = Math.floor(deltaSeconds / 60);
+  if (minutes < 60) {
+    return `${minutes} ${minutes === 1 ? "minute" : "minutes"} ago`;
+  }
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) {
+    return `${hours} ${hours === 1 ? "hour" : "hours"} ago`;
+  }
+  const days = Math.floor(hours / 24);
+  return `${days} ${days === 1 ? "day" : "days"} ago`;
 }

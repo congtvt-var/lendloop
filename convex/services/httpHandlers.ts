@@ -1,5 +1,5 @@
-import { WebhookSigner } from "../lib/security";
-import { isValidIsoDate } from "../lib/validation";
+import { isValidIsoDate } from "../lib/dates";
+import { buildCanonicalHttpRequest, WebhookSigner } from "../lib/security";
 
 export interface OverdueLoansResponsePayload {
   todayIso: string;
@@ -36,11 +36,12 @@ export async function handleOverdueLoansHttpRequest(params: {
   fetchOverdueLoans: (todayIso?: string) => Promise<OverdueLoansResponsePayload>;
   nowMs?: number;
 }): Promise<Response> {
+  const canonicalPayload = buildCanonicalHttpRequest("GET", params.request.url);
   const signer = new WebhookSigner(params.secret);
   const verification = await signer.verify(
     params.request.headers.get("X-LendLoop-Signature"),
     params.request.headers.get("X-LendLoop-Timestamp"),
-    "GET:/webhooks/n8n/overdue-loans",
+    canonicalPayload,
     params.nowMs,
   );
 

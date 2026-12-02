@@ -1,16 +1,33 @@
 import { describe, expect, it } from "vitest";
 import {
   WebhookSigner,
+  buildCanonicalHttpRequest,
   constantTimeEqual,
   signWebhookPayload,
   verifyWebhookSignature,
 } from "@convex/lib/security";
 
-describe("webhook HMAC security", () => {
+describe("webhook HMAC security & canonical request signing", () => {
   const secret = "a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90";
   const nowMs = 1_796_000_000_000;
   const ts = Math.floor(nowMs / 1000).toString();
   const payload = JSON.stringify({ loanId: "loan_123", eventType: "loan.requested" });
+
+  it("canonicalizes GET path and sorted query parameters deterministically", () => {
+    expect(
+      buildCanonicalHttpRequest(
+        "get",
+        "https://example.convex.site/webhooks/n8n/overdue-loans",
+      ),
+    ).toBe("GET:/webhooks/n8n/overdue-loans");
+
+    expect(
+      buildCanonicalHttpRequest(
+        "GET",
+        "https://example.convex.site/webhooks/n8n/overdue-loans?b=2&a=1&a=0",
+      ),
+    ).toBe("GET:/webhooks/n8n/overdue-loans?a=0&a=1&b=2");
+  });
 
   it("verifies a validly signed payload within replay window", async () => {
     const signature = await signWebhookPayload(secret, ts, payload);

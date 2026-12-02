@@ -1,9 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import {
-  getConvexClient,
-  isConfiguredEnvValue,
-  resetConvexClientSingleton,
-} from "@/lib/convexClient";
+import { getConvexClient, isConfiguredEnvValue } from "@/lib/convexClient";
 
 vi.mock("convex/react", () => ({
   ConvexReactClient: class MockConvexClient {
@@ -21,7 +17,6 @@ describe("ConvexClient singleton & env helpers", () => {
   });
 
   it("returns null when unconfigured and caches singleton per URL", () => {
-    resetConvexClientSingleton();
     expect(getConvexClient(undefined)).toBeNull();
     expect(getConvexClient("https://replace-me.convex.cloud")).toBeNull();
 

@@ -13,15 +13,15 @@ export function CategoryBadge({ category }: { category: ToolCategory }) {
   return (
     <span className="inline-flex items-center gap-1.5 rounded-md bg-stone-100 px-2 py-0.5 text-xs font-medium text-stone-800 ring-1 ring-inset ring-stone-300/70">
       <Icon className="h-3.5 w-3.5 text-stone-600" aria-hidden="true" />
-      {TOOL_CATEGORY_LABELS[category] ?? category}
+      {TOOL_CATEGORY_LABELS[category]}
     </span>
   );
 }
 
 export function ConditionBadge({ condition }: { condition: ToolCondition }) {
   return (
-    <span className="inline-flex items-center rounded-md bg-[#F5F3EE] px-2 py-0.5 text-xs font-medium text-stone-700 ring-1 ring-inset ring-stone-200">
-      {TOOL_CONDITION_LABELS[condition] ?? condition}
+    <span className="inline-flex items-center rounded-md bg-surface-muted px-2 py-0.5 text-xs font-medium text-stone-700 ring-1 ring-inset ring-stone-200">
+      {TOOL_CONDITION_LABELS[condition]}
     </span>
   );
 }
@@ -48,7 +48,7 @@ export function AvailabilityBadge({
         className="h-1.5 w-1.5 rounded-full bg-amber-600"
         aria-hidden="true"
       />
-      Borrowed
+      Borrowed today
     </span>
   );
 }
@@ -89,8 +89,8 @@ export function LoanStatusBadge({
 
 export function TrustedLenderBadge() {
   return (
-    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-900/10 px-2 py-0.5 text-xs font-semibold text-emerald-900 ring-1 ring-inset ring-emerald-900/20">
-      <ShieldCheck className="h-3.5 w-3.5 text-emerald-800" aria-hidden="true" />
+    <span className="inline-flex items-center gap-1 rounded-full bg-pine/10 px-2 py-0.5 text-xs font-semibold text-pine ring-1 ring-inset ring-pine/20">
+      <ShieldCheck className="h-3.5 w-3.5 text-pine" aria-hidden="true" />
       Trusted Lender
     </span>
   );

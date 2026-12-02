@@ -1,15 +1,12 @@
 "use client";
 
+import type { KeyboardEvent } from "react";
 import { UserButton } from "@clerk/nextjs";
-import { Plus, Shield, Wrench } from "lucide-react";
+import { Plus, Shield } from "lucide-react";
+import { BrandLogo } from "@/components/layout/BrandLogo";
+import { PRIMARY_BUTTON_CLASS } from "@/components/ui/formStyles";
 import { TrustedLenderBadge } from "@/components/ui/StatusBadges";
-
-export type DashboardTab =
-  | "browse"
-  | "my-listings"
-  | "my-requests"
-  | "incoming"
-  | "admin";
+import type { DashboardTab } from "@/types/lendloop";
 
 export function Navbar({
   isAdmin,
@@ -54,27 +51,31 @@ export function Navbar({
     ...(isAdmin ? [{ id: "admin" as const, label: "Admin" }] : []),
   ];
 
+  function handleTabKeyDown(event: KeyboardEvent<HTMLButtonElement>, index: number) {
+    if (event.key === "ArrowRight") {
+      event.preventDefault();
+      onSelectTab(tabs[(index + 1) % tabs.length].id);
+    } else if (event.key === "ArrowLeft") {
+      event.preventDefault();
+      onSelectTab(tabs[(index - 1 + tabs.length) % tabs.length].id);
+    } else if (event.key === "Home") {
+      event.preventDefault();
+      onSelectTab(tabs[0].id);
+    } else if (event.key === "End") {
+      event.preventDefault();
+      onSelectTab(tabs[tabs.length - 1].id);
+    }
+  }
+
   return (
-    <header className="sticky top-0 z-30 border-b border-stone-200 bg-white/95 backdrop-blur-sm">
+    <header className="sticky top-0 z-30 border-b border-stone-200 bg-surface/95 backdrop-blur-sm">
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3.5 sm:px-6">
-        <div className="flex items-center gap-3">
-          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#14532D] text-white shadow-sm">
-            <Wrench className="h-4 w-4" aria-hidden="true" />
-          </div>
-          <div>
-            <span className="text-lg font-bold tracking-tight text-stone-900">
-              LendLoop
-            </span>
-            <p className="hidden text-xs text-stone-600 sm:block">
-              Borrow what you need. Lend what you don’t.
-            </p>
-          </div>
-        </div>
+        <BrandLogo hideTaglineOnMobile />
 
         <div className="flex items-center gap-2.5 sm:gap-3">
           {isTrustedLender && <TrustedLenderBadge />}
           {isAdmin && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-stone-900 px-2.5 py-0.5 text-xs font-semibold text-white">
+            <span className="inline-flex items-center gap-1 rounded-full bg-ink px-2.5 py-0.5 text-xs font-semibold text-white">
               <Shield className="h-3 w-3" aria-hidden="true" />
               Admin
             </span>
@@ -82,7 +83,7 @@ export function Navbar({
           <button
             type="button"
             onClick={onClickListTool}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[#14532D] px-3.5 py-2 text-sm font-medium text-white shadow-sm transition hover:bg-[#166534] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-900 focus-visible:ring-offset-2 cursor-pointer"
+            className={`inline-flex items-center gap-1.5 ${PRIMARY_BUTTON_CLASS}`}
           >
             <Plus className="h-4 w-4" aria-hidden="true" />
             <span>List a tool</span>
@@ -96,7 +97,7 @@ export function Navbar({
         role="tablist"
         className="mx-auto flex max-w-6xl gap-1 overflow-x-auto px-4 sm:px-6"
       >
-        {tabs.map((tab) => {
+        {tabs.map((tab, index) => {
           const active = activeTab === tab.id;
           return (
             <button
@@ -104,11 +105,13 @@ export function Navbar({
               type="button"
               role="tab"
               aria-selected={active}
+              tabIndex={active ? 0 : -1}
+              onKeyDown={(e) => handleTabKeyDown(e, index)}
               onClick={() => onSelectTab(tab.id)}
-              className={`inline-flex items-center gap-1.5 whitespace-nowrap border-b-2 px-3 py-2.5 text-sm font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-900 cursor-pointer ${
+              className={`inline-flex items-center gap-1.5 whitespace-nowrap border-b-2 px-3 py-2.5 text-sm font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-pine cursor-pointer ${
                 active
-                  ? "border-[#14532D] text-[#14532D]"
-                  : "border-transparent text-stone-600 hover:border-stone-300 hover:text-stone-900"
+                  ? "border-pine text-pine"
+                  : "border-transparent text-ink-muted hover:border-stone-300 hover:text-ink"
               }`}
             >
               <span>{tab.label}</span>
@@ -116,7 +119,7 @@ export function Navbar({
                 <span
                   className={`rounded-full px-1.5 py-0.5 text-[11px] font-semibold tabular-nums ${
                     active
-                      ? "bg-emerald-900/10 text-[#14532D]"
+                      ? "bg-pine/10 text-pine"
                       : "bg-stone-100 text-stone-700"
                   }`}
                 >
